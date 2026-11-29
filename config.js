@@ -10,6 +10,6 @@ window.SITE_CONFIG = {
 
   // Cole aqui a URL do app da web do Apps Script (a que termina em /exec).
   // Enquanto estiver como está abaixo, o site mostra jogos de DEMONSTRAÇÃO.
-  API_URL: 'https://script.google.com/macros/s/AKfycby7gMwnP-vYF5eES1OaEmj__Q6tl27GxuGoR6pcchXbNrn4emdMNu8EtsQBavRWaAnU/exec'
+  API_URL: 'COLE_AQUI_A_URL_DO_APPS_SCRIPT'
 
 };

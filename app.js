@@ -327,12 +327,11 @@
           <h1 style="--k:1"><a href="${lnk(j)}">${esc(j.titulo)}</a></h1>${j.subtitulo ? `<div class="sub" style="--k:2">${esc(j.subtitulo)}</div>` : ''}
           <p style="--k:3">${esc(exc({ sinopse: j.sinopse }, 200))}</p>
           <div class="hact" style="--k:4"><a class="btn primary" href="${lnk(j)}">${hasReview(j) ? 'Ler resenha completa' : 'Ver detalhes'} ${ic('arr')}</a></div>
-        </div>${scoreBox(j, !hasScore(j))}</div></article>`;
+        </div></div></article>`;
     };
     const heroHtml = `<section class="jhero hhero" aria-roledescription="carousel" aria-label="Destaques" tabindex="-1"><div class="hslides">${hs.map(hslide).join('')}</div>
-      ${hs.length > 1 ? `<div class="wrap hctl"><button class="hnav" type="button" data-d="-1" aria-label="Anterior">‹</button>
-        <div class="hdots">${hs.map((j, i) => `<button class="hdot${i ? '' : ' on'}" type="button" data-i="${i}" aria-label="${esc(j.titulo)}" title="${esc(j.titulo)}"><i></i></button>`).join('')}</div>
-        <button class="hnav" type="button" data-d="1" aria-label="Próximo">›</button><span class="hcount" aria-live="off">1 / ${hs.length}</span></div>` : ''}</section>`;
+      ${hs.length > 1 ? `<div class="wrap hctl"><div class="hdots">${hs.map((j, i) => `<button class="hdot${i ? '' : ' on'}" type="button" data-i="${i}" aria-label="${esc(j.titulo)}"><i></i><span>${esc(j.titulo)}</span></button>`).join('')}</div>
+        <div class="hnavs"><button class="hnav" type="button" data-d="-1" aria-label="Anterior">${ic('arr')}</button><button class="hnav" type="button" data-d="1" aria-label="Próximo">${ic('arr')}</button></div></div>` : ''}</section>`;
 
     let html = heroHtml + `<div class="wrap">`;
     if (H.finalizados !== false && fin.length) html += sec('Jogos que passaram pelo controle', 'gamepad', '#/listas/finalizados', rail(fin));
@@ -346,9 +345,7 @@
   /* controles do banner: pontos com barra de tempo, setas, deslizar e teclado */
   function initHero(root) {
     const el = $('.hhero', root); if (!el) return;
-    const sl = $$('.hslide', el), dots = $$('.hdot', el), n = sl.length, cnt = $('.hcount', el);
-    const show = s => { const sb = $('.scorebox', s); if (!sb) return; sb.classList.remove('in'); void sb.offsetWidth; sb.classList.add('in'); $$('[data-count]', sb).forEach(countUp); };
-    show(sl[0]);
+    const sl = $$('.hslide', el), dots = $$('.hdot', el), n = sl.length;
     if (n < 2) return;
     el.style.setProperty('--hdur', CFG.HERO.seg + 's');
     if (REDUCED) el.classList.add('manual');
@@ -359,8 +356,6 @@
       cur = i;
       sl[cur].classList.add('on'); sl[cur].removeAttribute('aria-hidden');
       void dots[cur].offsetWidth; dots[cur].classList.add('on');
-      if (cnt) cnt.textContent = (cur + 1) + ' / ' + n;
-      show(sl[cur]);
     }
     dots.forEach(d => { d.onclick = () => go(+d.dataset.i); d.addEventListener('animationend', e => { if (e.animationName === 'hprog' && d.classList.contains('on')) go(cur + 1); }); });
     $$('.hnav', el).forEach(b => { b.onclick = () => go(cur + Number(b.dataset.d)); });
