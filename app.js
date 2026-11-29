@@ -166,7 +166,7 @@
   const J = () => DATA.jogos;
   const isQuero = j => j.status === 'Quero jogar';
   const hasScore = j => j.notas.final != null;
-  const hasReview = j => hasScore(j) || !!j.resenha;
+  const hasReview = j => !!String(j.resenha || '').trim();
   const finished = j => j.status === 'Finalizado' || j.status === '100% / Platinado';
   const byDate = (a, b) => String(b.data || '').localeCompare(String(a.data || '')) || (Number(b.id) - Number(a.id));
   const lnk = j => '#/jogo/' + enc(j.id);
@@ -202,7 +202,7 @@
     return `<a class="gcard" href="${lnk(j)}">${pic(j.capa, j.titulo, 'p34')}${o.rank ? `<span class="rank r${o.rank}">${o.rank}</span>` : ''}<div class="gc-foot"><b>${esc(j.titulo)}</b>${j.tempoJogo != null ? `<span class="hbadge">${fnum(j.tempoJogo)}h</span>` : ''}</div></a>`;
   }
   function rail(list, rank) {
-    return `<div class="rail-wrap"><button class="rail-btn l" data-rail="-1" aria-label="Anterior">${ic('chl')}</button><div class="rail">${list.map((j, i) => gcard(j, rank ? { rank: i + 1 } : {})).join('')}</div><button class="rail-btn r" data-rail="1" aria-label="Próximo">${ic('chr')}</button></div>`;
+    return `<div class="rail-wrap"><button class="rail-btn l" data-rail="-1" aria-label="Anterior">${ic('chl')}</button><div class="rail">${list.map((j, i) => gcard(j, rank ? { rank: j.top10 || i + 1 } : {})).join('')}</div><button class="rail-btn r" data-rail="1" aria-label="Próximo">${ic('chr')}</button></div>`;
   }
   function rcard(j) {
     return `<a class="rcard" href="${lnk(j)}"><div class="rc-img">${pic(j.capa || j.screenshots[0], j.titulo)}${hasScore(j) ? `<span class="sbadge">${nota(j.notas.final)}</span>` : ''}<h3>${esc(j.titulo)}</h3></div>
@@ -210,11 +210,23 @@
   }
   function row(j, o) {
     o = o || {};
-    const sc = j.notas.final;
+    const sc = j.notas.final, sep = '<i class="sep"></i>';
+    const meta = [j.generos.length ? `<span>${esc(j.generos.slice(0, 2).join(' / '))}</span>` : '', j.tempoJogo != null ? `<span>${ic('clock')}${fnum(j.tempoJogo)}h</span>` : '', j.plataformas.length ? `<span>${esc(j.plataformas.slice(0, 2).join(', '))}</span>` : ''].filter(Boolean).join(sep);
     return `<a class="row" href="${lnk(j)}">${o.rank ? `<span class="rowrank">${o.rank}</span>` : ''}${pic(j.capa || j.screenshots[0], j.titulo, 'rimg')}
-      <div class="rbody"><h3>${esc(j.titulo)}</h3><p>${esc(exc(j, 150))}</p>
-      <div class="rmeta">${j.plataformas.length ? `<span>${ic('monitor')}${esc(j.plataformas.slice(0, 3).join(', '))}</span>` : ''}${j.tempoJogo != null ? `<span>${ic('clock')}${fnum(j.tempoJogo)}h</span>` : ''}${j.data ? `<span>${ic('cal')}${esc(fdata(j.data))}</span>` : ''}${chip(j.status)}</div></div>
+      <div class="rbody"><div class="rhead"><h3>${esc(j.titulo)}</h3>${j.data ? `<span class="rdate">${ic('cal')}${esc(fdata(j.data))}</span>` : ''}</div><p>${esc(exc(j, 150))}</p>
+      <div class="rmeta">${meta}${chip(j.status)}</div></div>
       <div class="rscore">${sc != null ? `${cnt(sc)}<small>/10</small>` : ''}</div></a>`;
+  }
+  /* ---- barra lateral das páginas internas ---- */
+  const platIco = p => { const m = PLAT_FA.find(([re]) => re.test(p)); return m ? `<i class="fa-brands fa-${m[1]}"></i>` : ic('monitor'); };
+  const sbox = (t, body, cls) => `<div class="sbox ${cls || ''}"><h3>${esc(t)}</h3>${body}</div>`;
+  function sideGens(cur) {
+    const gs = genreStats(); if (!gs.length) return '';
+    return sbox('Navegação por gênero', '<div class="sgens">' + gs.map(([g, n]) => `<a href="#/genero/${enc(g)}" class="${g === cur ? 'on' : ''}">${gIcon(g)}<span><b>${esc(g)}</b><small>${n} ${n === 1 ? 'resenha' : 'resenhas'}</small></span></a>`).join('') + '</div>');
+  }
+  function sideHot() {
+    const l = J().filter(hasScore).sort(SORT.nota).slice(0, 4); if (!l.length) return '';
+    return sbox('Em alta', '<div class="shl">' + l.map(j => `<a href="${lnk(j)}">${pic(j.capa || j.screenshots[0], j.titulo, 'simg')}<b>${esc(j.titulo)}</b><span>${nota(j.notas.final)}<small>/10</small></span></a>`).join('') + '</div>');
   }
   function gtile(g, n) {
     return `<a class="gtile" href="#/genero/${enc(g)}">${gIcon(g)}<b>${esc(g)}</b><small>${n} ${n === 1 ? 'resenha' : 'resenhas'}</small></a>`;
@@ -312,7 +324,7 @@
     const played = all.filter(j => !isQuero(j));
     const reviews = all.filter(hasReview).sort(byDate);
     const feat = all.find(j => j.destaque && !isQuero(j)) || reviews[0] || played[0] || all[0];
-    const fin = all.filter(finished).sort(byDate).slice(0, 16);
+    const fin = all.filter(j => finished(j) && !hasReview(j)).sort(byDate).slice(0, 16);
     const top10 = all.filter(j => j.top10).sort((a, b) => a.top10 - b.top10).slice(0, 10);
     const gens = genreStats().slice(0, 7);
 
@@ -369,38 +381,61 @@
     if ('IntersectionObserver' in window) new IntersectionObserver(es => hold(!es[0].isIntersecting), { threshold: .2 }).observe(el);
   }
 
+  const DUR = [['', 'Qualquer duração'], ['0-10', 'Até 10h'], ['10-30', '10 a 30h'], ['30-60', '30 a 60h'], ['60-', 'Mais de 60h']];
+  const NOTAMIN = [['', 'Qualquer nota'], ['7', '7 ou mais'], ['8', '8 ou mais'], ['9', '9 ou mais']];
+  let VIEW = 'list'; try { VIEW = localStorage.getItem('junigami:view') || 'list'; } catch (e) {}
   function listPage(q, fixedGen) {
     const base = J().filter(j => !isQuero(j));
     const uniq = a => [...new Set(a)].sort((x, y) => x.localeCompare(y, 'pt-BR'));
-    const plats = uniq(base.flatMap(j => j.plataformas)), gens = uniq(base.flatMap(j => j.generos));
-    const f = { q: q.get('q') || '', status: q.get('status') || '', plat: q.get('plat') || '', gen: fixedGen || q.get('gen') || '', sort: q.get('sort') || 'recentes', page: Math.max(1, parseInt(q.get('page'), 10) || 1) };
+    const gens = uniq(base.flatMap(j => j.generos));
+    const pc = new Map(); base.forEach(j => j.plataformas.forEach(p => pc.set(p, (pc.get(p) || 0) + 1)));
+    const platList = [...pc].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'));
+    const f = { q: q.get('q') || '', status: q.get('status') || '', plat: q.get('plat') || '', gen: fixedGen || q.get('gen') || '', nota: q.get('nota') || '', dur: q.get('dur') || '', sort: q.get('sort') || 'recentes', page: Math.max(1, parseInt(q.get('page'), 10) || 1) };
     const title = fixedGen ? 'Gênero: ' + fixedGen : 'Resenhas';
     const basePath = fixedGen ? '#/genero/' + enc(fixedGen) : '#/resenhas';
+    const desc = fixedGen ? 'Todas as resenhas de ' + fixedGen + ' para passar pelo controle.' : 'Tudo o que joguei, com nota e opinião sincera.';
     setMeta(title, fixedGen ? 'Resenhas de jogos do gênero ' + fixedGen + '.' : 'Todas as resenhas de jogos.');
     const opt = (arr, cur, all) => `<option value="">${all}</option>` + arr.map(v => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
+    const opt2 = (arr, cur) => arr.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('');
     app.innerHTML = `<div class="wrap page">
       <nav class="crumbs"><a href="#/">Início</a>${ic('chr')}${fixedGen ? '<a href="#/generos">Gêneros</a>' + ic('chr') : ''}<span>${esc(title)}</span></nav>
-      <div class="ph-h"><h1>${esc(title)}</h1><div class="count" id="cnt"></div></div>
-      <div class="filters">
-        <label class="fsearch">${ic('search')}<input id="fq" type="search" placeholder="Buscar por título..." value="${esc(f.q)}" aria-label="Buscar"></label>
-        <select id="fs" aria-label="Status">${opt(STATUS_PLAYED, f.status, 'Todos os status')}</select>
-        <select id="fp" aria-label="Plataforma">${opt(plats, f.plat, 'Todas as plataformas')}</select>
-        ${fixedGen ? '' : `<select id="fg" aria-label="Gênero">${opt(gens, f.gen, 'Todos os gêneros')}</select>`}
-        <select id="fo" aria-label="Ordenar">${SORT_LABELS.map(([v, l]) => `<option value="${v}"${v === f.sort ? ' selected' : ''}>${l}</option>`).join('')}</select>
-      </div>
-      <div id="results"></div><div class="pager" id="pager"></div></div>`;
+      <div class="play"><div class="pmain">
+        <div class="ph-h"><div><h1>${esc(title)}</h1><p class="pdesc">${esc(desc)}</p></div><div class="count" id="cnt"></div></div>
+        <div class="filters">
+          <label class="fsearch">${ic('search')}<input id="fq" type="search" placeholder="Buscar por título..." value="${esc(f.q)}" aria-label="Buscar"></label>
+          <select id="fo" aria-label="Ordenar">${opt2(SORT_LABELS, f.sort)}</select>
+          <div class="vt" role="group" aria-label="Visualização"><button type="button" data-v="list" aria-label="Lista">${ic('menu')}</button><button type="button" data-v="grid" aria-label="Grade">${ic('grid')}</button></div>
+        </div>
+        <div id="results"></div><div class="pager" id="pager"></div></div>
+      <aside class="pside">
+        ${sideGens(fixedGen)}
+        ${platList.length ? sbox('Plataformas', '<div class="splat">' + platList.map(([p, n]) => `<button type="button" data-plat="${esc(p)}">${platIco(p)}<span>${esc(p)}</span><em>${n}</em></button>`).join('') + '</div>') : ''}
+        ${sbox('Filtrar por', `<div class="sfil">
+          <label>Status<select id="fs">${opt(STATUS_PLAYED, f.status, 'Todos os status')}</select></label>
+          ${fixedGen ? '' : `<label>Gênero<select id="fg">${opt(gens, f.gen, 'Todos os gêneros')}</select></label>`}
+          <label>Nota mínima<select id="fn">${opt2(NOTAMIN, f.nota)}</select></label>
+          <label>Tempo de jogo<select id="fd">${opt2(DUR, f.dur)}</select></label>
+          <button type="button" class="btn line" id="fclear">Limpar filtros</button></div>`)}
+        ${sideHot()}
+      </aside></div></div>`;
 
     function update(scroll) {
-      const nq = norm(f.q);
+      const nq = norm(f.q), nmin = f.nota ? Number(f.nota) : null, [d0, d1] = f.dur ? f.dur.split('-') : [null, null];
       const list = base.filter(j => (!f.status || j.status === f.status) && (!f.plat || j.plataformas.includes(f.plat)) && (!f.gen || j.generos.includes(f.gen)) &&
+        (nmin == null || (j.notas.final != null && j.notas.final >= nmin)) &&
+        (!f.dur || (j.tempoJogo != null && j.tempoJogo >= Number(d0) && (d1 === '' || j.tempoJogo < Number(d1)))) &&
         (!nq || norm(j.titulo + ' ' + j.desenvolvedora).includes(nq))).sort(SORT[f.sort] || SORT.recentes);
       const per = CFG.PER_PAGE || 10, pages = Math.max(1, Math.ceil(list.length / per));
       if (f.page > pages) f.page = pages;
-      $('#cnt').textContent = list.length + (list.length === 1 ? ' resenha' : ' resenhas');
-      $('#results').innerHTML = list.length ? list.slice((f.page - 1) * per, f.page * per).map(j => row(j)).join('') : empty('Nada encontrado', 'Tente mudar os filtros ou a busca.');
+      $('#cnt').innerHTML = `<b>${list.length}</b> ${list.length === 1 ? 'resenha' : 'resenhas'}`;
+      const pg = list.slice((f.page - 1) * per, f.page * per);
+      $('#results').className = VIEW === 'grid' ? 'ggrid' : '';
+      $('#results').innerHTML = list.length ? (VIEW === 'grid' ? pg.map(j => gcard(j)).join('') : pg.map(j => row(j)).join('')) : empty('Nada encontrado', 'Tente mudar os filtros ou a busca.');
       $('#pager').innerHTML = pagerHtml(f.page, pages);
+      $$('.vt button', app).forEach(b => b.classList.toggle('on', b.dataset.v === VIEW));
+      $$('[data-plat]', app).forEach(b => b.classList.toggle('on', b.dataset.plat === f.plat));
       const p = new URLSearchParams();
-      if (f.q) p.set('q', f.q); if (f.status) p.set('status', f.status); if (f.plat) p.set('plat', f.plat);
+      if (f.q) p.set('q', f.q); if (f.status) p.set('status', f.status); if (f.plat) p.set('plat', f.plat); if (f.nota) p.set('nota', f.nota); if (f.dur) p.set('dur', f.dur);
       if (!fixedGen && f.gen) p.set('gen', f.gen); if (f.sort !== 'recentes') p.set('sort', f.sort); if (f.page > 1) p.set('page', f.page);
       const qs = p.toString();
       history.replaceState(null, '', basePath + (qs ? '?' + qs : ''));
@@ -409,7 +444,10 @@
     }
     let t;
     $('#fq').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { f.q = e.target.value; f.page = 1; update(); }, 180); });
-    [['fs', 'status'], ['fp', 'plat'], ['fg', 'gen'], ['fo', 'sort']].forEach(([id, k]) => { const el = $('#' + id); if (el) el.addEventListener('change', e => { f[k] = e.target.value; f.page = 1; update(); }); });
+    [['fs', 'status'], ['fg', 'gen'], ['fn', 'nota'], ['fd', 'dur'], ['fo', 'sort']].forEach(([id, k]) => { const el = $('#' + id); if (el) el.addEventListener('change', e => { f[k] = e.target.value; f.page = 1; update(); }); });
+    $('.vt', app).addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; VIEW = b.dataset.v; try { localStorage.setItem('junigami:view', VIEW); } catch (x) {} update(); });
+    $('.splat', app) && $('.splat', app).addEventListener('click', e => { const b = e.target.closest('[data-plat]'); if (!b) return; f.plat = f.plat === b.dataset.plat ? '' : b.dataset.plat; f.page = 1; update(); });
+    $('#fclear').addEventListener('click', () => { f.status = f.plat = f.nota = f.dur = f.q = ''; if (!fixedGen) f.gen = ''; f.page = 1; $('#fq').value = ''; ['fs', 'fg', 'fn', 'fd'].forEach(id => { const el = $('#' + id); if (el) el.value = ''; }); update(); });
     $('#pager').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (b && !b.disabled) { f.page = +b.dataset.page; update(true); } });
     update();
   }
@@ -436,10 +474,12 @@
     const sets = LISTAS.map(([k, l, i, fl, so]) => ({ k, l, i, items: J().filter(fl).sort(so) }));
     const cur = sets.find(s => s.k === key) || sets.find(s => s.items.length) || sets[0];
     app.innerHTML = `<div class="wrap page"><nav class="crumbs"><a href="#/">Início</a>${ic('chr')}<span>Listas</span></nav>
-      <div class="ph-h"><h1>Listas</h1></div>
+      <div class="play"><div class="pmain">
+      <div class="ph-h"><div><h1>Listas</h1><p class="pdesc">${esc(cur.l)} · ${cur.items.length} ${cur.items.length === 1 ? 'jogo' : 'jogos'}</p></div></div>
       <div class="tabs">${sets.map(s => `<a href="#/listas/${s.k}" class="${s.k === cur.k ? 'on' : ''}">${ic(s.i)}${s.l}<em>${s.items.length}</em></a>`).join('')}</div>
       ${!cur.items.length ? empty('Lista vazia', 'Ainda não há jogos nesta lista.') :
-        cur.k === 'top10' ? cur.items.map(j => row(j, { rank: j.top10 })).join('') : `<div class="ggrid">${cur.items.map(j => gcard(j)).join('')}</div>`}</div>`;
+        cur.k === 'top10' ? cur.items.map(j => row(j, { rank: j.top10 })).join('') : `<div class="ggrid">${cur.items.map(j => gcard(j)).join('')}</div>`}</div>
+      <aside class="pside">${sideGens('')}${sideHot()}</aside></div></div>`;
   }
 
   function jogo(id) {
@@ -602,7 +642,7 @@
     document.body.appendChild(box); setTimeout(() => box.remove(), 5600);
   }
 
-  /* brilho que segue o mouse + inclinação 3D das capas */
+  /* inclinação 3D das capas */
   if (FINE) {
     let raf = 0, last = null;
     document.addEventListener('pointermove', e => {
@@ -611,7 +651,6 @@
         raf = 0; const t = last.target; if (!t || !t.closest) return;
         const el = t.closest('.gcard,.rcard,.row,.gtile,.box,.jposter,.stat'); if (!el) return;
         const r = el.getBoundingClientRect(), x = last.clientX - r.left, y = last.clientY - r.top;
-        el.style.setProperty('--mx', x + 'px'); el.style.setProperty('--my', y + 'px');
         if (!REDUCED && el.matches('.gcard,.jposter')) {
           el.style.setProperty('--ry', ((x / r.width - .5) * 12).toFixed(2) + 'deg');
           el.style.setProperty('--rx', (-(y / r.height - .5) * 12).toFixed(2) + 'deg');
