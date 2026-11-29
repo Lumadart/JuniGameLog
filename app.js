@@ -280,7 +280,7 @@
   }
 
   /* ================= cabeçalho / rodapé ================= */
-  const NAV = [['inicio', '#/', 'Início'], ['resenhas', '#/resenhas', 'Resenhas'], ['generos', '#/generos', 'Gêneros'], ['listas', '#/listas', 'Listas'], ['sobre', '#/sobre', 'Sobre']];
+  const NAV = [['inicio', '#/', 'Início'], ['resenhas', '#/resenhas', 'Resenhas'], ['top10', '#/top10', 'Top 10'], ['generos', '#/generos', 'Gêneros'], ['listas', '#/listas', 'Listas'], ['sobre', '#/sobre', 'Sobre']];
   const SOC_FA = [['instagram', 'instagram', 'Instagram'], ['youtube', 'youtube', 'YouTube'], ['twitch', 'twitch', 'Twitch'], ['x', 'x-twitter', 'X'], ['tiktok', 'tiktok', 'TikTok'], ['discord', 'discord', 'Discord'], ['steam', 'steam', 'Steam'],
     ['facebook', 'facebook', 'Facebook'], ['threads', 'threads', 'Threads'], ['bluesky', 'bluesky', 'Bluesky'], ['reddit', 'reddit-alien', 'Reddit'], ['github', 'github', 'GitHub'], ['telegram', 'telegram', 'Telegram'],
     ['spotify', 'spotify', 'Spotify'], ['pinterest', 'pinterest', 'Pinterest'], ['linkedin', 'linkedin-in', 'LinkedIn'], ['whatsapp', 'whatsapp', 'WhatsApp']];
@@ -365,7 +365,7 @@
     let html = heroHtml + `<div class="wrap">`;
     if (H.finalizados !== false && fin.length) html += sec('Jogos que passaram pelo controle', 'gamepad', '#/listas/finalizados', rail(fin));
     if (H.ultimas !== false && reviews.length) html += sec('Últimas resenhas', 'pen', '#/resenhas', `<div class="rgrid">${reviews.slice(0, 4).map(rcard).join('')}</div>`, 'Ver todas as resenhas');
-    if (H.top10 !== false && top10.length) html += sec('Meu Top 10', 'trophy', '#/listas/top10', rail(top10, true));
+    if (H.top10 !== false && top10.length) html += sec('Meu Top 10', 'trophy', '#/top10', rail(top10, true));
     if (H.generos !== false && gens.length) html += sec('Navegue por gênero', 'gamepad', '#/generos', `<div class="gtiles">${gens.map(([g, n]) => gtile(g, n)).join('')}</div>`);
     app.innerHTML = html + '</div>';
     initHero(app);
@@ -401,40 +401,41 @@
   const DUR = [['', 'Tempo de jogo'], ['0-10', 'Até 10h'], ['10-30', '10 a 30h'], ['30-60', '30 a 60h'], ['60-', 'Mais de 60h']];
   const NOTAMIN = [['', 'Nota mínima'], ['7', '7 ou mais'], ['8', '8 ou mais'], ['9', '9 ou mais']];
   let VIEW = 'list'; try { VIEW = localStorage.getItem('junigami:view') || 'list'; } catch (e) {}
-  function listPage(q, fixedGen) {
-    const base = J().filter(j => !isQuero(j));
+  /* Página de navegação reutilizável: Resenhas (simples), Gênero e Listas (completas) */
+  function browse(o) {
+    const q = o.q, fixedGen = o.fixedGen || '', simple = !!o.simple;
+    const base = o.items;
     const uniq = a => [...new Set(a)].sort((x, y) => x.localeCompare(y, 'pt-BR'));
     const gens = uniq(base.flatMap(j => j.generos));
     const pc = new Map(); base.forEach(j => j.plataformas.forEach(p => pc.set(p, (pc.get(p) || 0) + 1)));
     const platList = [...pc].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'));
     const f = { q: q.get('q') || '', status: q.get('status') || '', plat: q.get('plat') || '', gen: fixedGen || q.get('gen') || '', nota: q.get('nota') || '', dur: q.get('dur') || '', sort: q.get('sort') || 'recentes', page: Math.max(1, parseInt(q.get('page'), 10) || 1) };
-    const title = fixedGen ? 'Gênero: ' + fixedGen : 'Resenhas';
-    const basePath = fixedGen ? '#/genero/' + enc(fixedGen) : '#/resenhas';
-    const desc = fixedGen ? 'Todas as resenhas de ' + fixedGen + ' para passar pelo controle.' : 'Tudo o que joguei, com nota e opinião sincera.';
-    setMeta(title, fixedGen ? 'Resenhas de jogos do gênero ' + fixedGen + '.' : 'Todas as resenhas de jogos.');
+    const noun = o.noun || ['jogo', 'jogos'];
     const opt = (arr, cur, all) => `<option value="">${all}</option>` + arr.map(v => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
     const opt2 = (arr, cur) => arr.map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${l}</option>`).join('');
     app.innerHTML = `<div class="wrap page">
-      <nav class="crumbs"><a href="#/">Início</a>${ic('chr')}${fixedGen ? '<a href="#/generos">Gêneros</a>' + ic('chr') : ''}<span>${esc(title)}</span></nav>
-      <div class="play"><div class="pmain">
-        <div class="ph-h"><div><h1>${esc(title)}</h1><p class="pdesc">${esc(desc)}</p></div><div class="count" id="cnt"></div></div>
+      <nav class="crumbs">${o.crumbs}</nav>
+      <div class="play${simple ? ' solo' : ''}"><div class="pmain">
+        <div class="ph-h"><div><h1>${esc(o.title)}</h1><p class="pdesc">${esc(o.desc || '')}</p></div><div class="count" id="cnt"></div></div>
+        ${o.tabs || ''}
         <div class="filters">
           <label class="fsearch">${ic('search')}<input id="fq" type="search" placeholder="Buscar por título..." value="${esc(f.q)}" aria-label="Buscar"></label>
+          ${simple ? `<select id="fo" aria-label="Ordenar">${opt2(SORT_LABELS, f.sort)}</select>` : ''}
           <div class="vt" role="group" aria-label="Visualização"><button type="button" data-v="list" data-tip="Lista" aria-label="Lista">${ic('menu')}</button><button type="button" data-v="grid" data-tip="Grade" aria-label="Grade">${ic('grid')}</button></div>
           <button type="button" class="fclear" id="fclear" data-tip="Limpar filtros" aria-label="Limpar filtros">${ic('xc')}<span>Limpar</span></button>
-          <span class="fbreak"></span>
-          <select id="fs" aria-label="Status">${opt(STATUS_PLAYED, f.status, 'Status')}</select>
+          ${simple ? '' : `<span class="fbreak"></span>
+          ${o.status ? `<select id="fs" aria-label="Status">${opt(STATUS_PLAYED, f.status, 'Status')}</select>` : ''}
           ${fixedGen ? '' : `<select id="fg" aria-label="Gênero">${opt(gens, f.gen, 'Gênero')}</select>`}
           <select id="fn" aria-label="Nota mínima">${opt2(NOTAMIN, f.nota)}</select>
           <select id="fd" aria-label="Tempo de jogo">${opt2(DUR, f.dur)}</select>
-          <select id="fo" aria-label="Ordenar">${opt2(SORT_LABELS, f.sort)}</select>
+          <select id="fo" aria-label="Ordenar">${opt2(SORT_LABELS, f.sort)}</select>`}
         </div>
         <div id="results"></div><div class="pager" id="pager"></div></div>
-      <aside class="pside">
+      ${simple ? '' : `<aside class="pside">
         ${sideGens(fixedGen)}
         ${platList.length ? sbox('Plataformas', '<div class="splat">' + platList.map(([p, n]) => `<button type="button" data-plat="${esc(p)}">${platIco(p)}<span>${esc(p)}</span><em>${n}</em></button>`).join('') + '</div>') : ''}
         ${sideHot()}
-      </aside></div></div>`;
+      </aside>`}</div></div>`;
 
     function update(scroll) {
       const nq = norm(f.q), nmin = f.nota ? Number(f.nota) : null, [d0, d1] = f.dur ? f.dur.split('-') : [null, null];
@@ -444,10 +445,10 @@
         (!nq || norm(j.titulo + ' ' + j.desenvolvedora).includes(nq))).sort(SORT[f.sort] || SORT.recentes);
       const per = CFG.PER_PAGE || 10, pages = Math.max(1, Math.ceil(list.length / per));
       if (f.page > pages) f.page = pages;
-      $('#cnt').innerHTML = `<b>${list.length}</b> ${list.length === 1 ? 'resenha' : 'resenhas'}`;
+      $('#cnt').innerHTML = `<b>${list.length}</b> ${noun[list.length === 1 ? 0 : 1]}`;
       const pg = list.slice((f.page - 1) * per, f.page * per);
       $('#results').className = VIEW === 'grid' ? 'ggrid' : '';
-      $('#results').innerHTML = list.length ? (VIEW === 'grid' ? pg.map(j => gcard(j)).join('') : pg.map(j => row(j)).join('')) : empty('Nada encontrado', 'Tente mudar os filtros ou a busca.');
+      $('#results').innerHTML = list.length ? (VIEW === 'grid' ? pg.map(j => gcard(j)).join('') : pg.map(j => row(j)).join('')) : empty(o.vazio || 'Nada encontrado', o.vazioDesc || 'Tente mudar os filtros ou a busca.');
       $('#pager').innerHTML = pagerHtml(f.page, pages);
       $$('.vt button', app).forEach(b => b.classList.toggle('on', b.dataset.v === VIEW));
       $$('[data-plat]', app).forEach(b => b.classList.toggle('on', b.dataset.plat === f.plat));
@@ -456,7 +457,7 @@
       if (f.q) p.set('q', f.q); if (f.status) p.set('status', f.status); if (f.plat) p.set('plat', f.plat); if (f.nota) p.set('nota', f.nota); if (f.dur) p.set('dur', f.dur);
       if (!fixedGen && f.gen) p.set('gen', f.gen); if (f.sort !== 'recentes') p.set('sort', f.sort); if (f.page > 1) p.set('page', f.page);
       const qs = p.toString();
-      history.replaceState(null, '', basePath + (qs ? '?' + qs : ''));
+      history.replaceState(null, '', o.basePath + (qs ? '?' + qs : ''));
       fx($('#results')); markImgs($('#results'));
       if (scroll) $('#results').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -469,6 +470,18 @@
     $('#pager').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (b && !b.disabled) { f.page = +b.dataset.page; update(true); } });
     update();
   }
+  function listPage(q, fixedGen) {
+    if (fixedGen) {
+      const title = 'Gênero: ' + fixedGen;
+      setMeta(title, 'Jogos do gênero ' + fixedGen + '.');
+      return browse({ q, fixedGen, title, desc: 'Todos os jogos de ' + fixedGen + ' que passaram por aqui.', basePath: '#/genero/' + enc(fixedGen), items: J().filter(j => !isQuero(j)), status: true,
+        crumbs: `<a href="#/">Início</a>${ic('chr')}<a href="#/generos">Gêneros</a>${ic('chr')}<span>${esc(title)}</span>` });
+    }
+    setMeta('Resenhas', 'Todas as resenhas de jogos.');
+    browse({ q, simple: true, title: 'Resenhas', desc: 'Só os jogos que ganharam uma resenha completa.', basePath: '#/resenhas', items: J().filter(hasReview), noun: ['resenha', 'resenhas'],
+      vazio: 'Nenhuma resenha ainda', vazioDesc: 'Os jogos aparecem aqui quando a resenha for escrita.',
+      crumbs: `<a href="#/">Início</a>${ic('chr')}<span>Resenhas</span>` });
+  }
 
   function generos() {
     setMeta('Gêneros', 'Navegue pelas resenhas por gênero.');
@@ -479,7 +492,6 @@
   }
 
   const LISTAS = [
-    ['top10', 'Top 10', 'trophy', j => j.top10, (a, b) => a.top10 - b.top10],
     ['jogando', 'Jogando agora', 'gamepad', j => j.status === 'Jogando', byDate],
     ['quero', 'Quero jogar', 'bookmark', isQuero, byDate],
     ['finalizados', 'Finalizados', 'check', j => j.status === 'Finalizado', byDate],
@@ -487,17 +499,29 @@
     ['pausados', 'Pausados', 'pause', j => j.status === 'Pausado', byDate],
     ['abandonados', 'Abandonados', 'skull', j => j.status === 'Abandonado', byDate]
   ];
-  function listas(key) {
-    setMeta('Listas', 'Meu Top 10, jogos que quero jogar, finalizados e mais.');
+  function listas(key, q) {
+    if (key === 'top10') { location.replace('#/top10'); return; }
+    setMeta('Listas', 'Jogando agora, quero jogar, finalizados e mais.');
     const sets = LISTAS.map(([k, l, i, fl, so]) => ({ k, l, i, items: J().filter(fl).sort(so) }));
     const cur = sets.find(s => s.k === key) || sets.find(s => s.items.length) || sets[0];
-    app.innerHTML = `<div class="wrap page"><nav class="crumbs"><a href="#/">Início</a>${ic('chr')}<span>Listas</span></nav>
-      <div class="play"><div class="pmain">
-      <div class="ph-h"><div><h1>Listas</h1><p class="pdesc">${esc(cur.l)} · ${cur.items.length} ${cur.items.length === 1 ? 'jogo' : 'jogos'}</p></div></div>
-      <div class="tabs">${sets.map(s => `<a href="#/listas/${s.k}" class="${s.k === cur.k ? 'on' : ''}">${ic(s.i)}${s.l}<em>${s.items.length}</em></a>`).join('')}</div>
-      ${!cur.items.length ? empty('Lista vazia', 'Ainda não há jogos nesta lista.') :
-        cur.k === 'top10' ? cur.items.map(j => row(j, { rank: j.top10 })).join('') : `<div class="ggrid">${cur.items.map(j => gcard(j)).join('')}</div>`}</div>
-      <aside class="pside">${sideGens('')}${sideHot()}</aside></div></div>`;
+    const nTop = J().filter(j => j.top10).length;
+    const tabs = `<div class="tabs"><a href="#/top10">${ic('trophy')}Top 10<em>${nTop}</em></a>${sets.map(s => `<a href="#/listas/${s.k}" class="${s.k === cur.k ? 'on' : ''}">${ic(s.i)}${s.l}<em>${s.items.length}</em></a>`).join('')}</div>`;
+    browse({ q: q || new URLSearchParams(), title: 'Listas', desc: cur.l, basePath: '#/listas/' + cur.k, items: cur.items, tabs,
+      vazio: 'Lista vazia', vazioDesc: 'Ainda não há jogos nesta lista.', crumbs: `<a href="#/">Início</a>${ic('chr')}<span>Listas</span>` });
+  }
+
+  /* ================= Top 10 ================= */
+  function top10Page() {
+    setMeta('Meu Top 10', 'Os dez jogos que mais marcaram.');
+    const l = J().filter(j => j.top10).sort((a, b) => a.top10 - b.top10).slice(0, 10);
+    const pod = (j, n) => `<a class="pod p${n}" href="${lnk(j)}">${pic(j.capa || j.screenshots[0], j.titulo, 'podimg')}<span class="pnum">${j.top10}</span>
+      <div class="pinfo">${n === 1 ? `<span class="pcrown">${ic('crown')}Número 1</span>` : ''}<h3>${esc(j.titulo)}</h3><div class="pmeta">${j.generos.length ? `<span>${esc(j.generos.slice(0, 2).join(' / '))}</span>` : ''}${j.notas.final != null ? `<b class="pscore">${nota(j.notas.final)}<small>/10</small></b>` : ''}</div></div></a>`;
+    app.innerHTML = `<div class="wrap page top10">
+      <nav class="crumbs"><a href="#/">Início</a>${ic('chr')}<span>Top 10</span></nav>
+      <div class="t10-h"><span class="t10-ic">${ic('trophy')}</span><div><h1>Meu Top 10</h1><p class="pdesc">Os jogos que mais marcaram, do mais especial para baixo.</p></div></div>
+      ${l.length ? `<div class="podium">${l.slice(0, 3).map((j, i) => pod(j, i + 1)).join('')}</div>
+      ${l.length > 3 ? `<div class="t10-rest">${l.slice(3).map(j => row(j, { rank: j.top10 })).join('')}</div>` : ''}`
+        : empty('Top 10 vazio', 'Marque a posição de um jogo no formulário para ele aparecer aqui.')}</div>`;
   }
 
   function jogo(id) {
@@ -729,7 +753,8 @@
       case 'resenhas': listPage(q); break;
       case 'generos': generos(); break;
       case 'genero': b ? listPage(q, b) : generos(); break;
-      case 'listas': listas(b); break;
+      case 'listas': listas(b, q); break;
+      case 'top10': top10Page(); break;
       case 'jogo': jogo(b); break;
       case 'sobre': sobre(); break;
       default: setMeta('Página não encontrada'); app.innerHTML = emptyBtn('Página não encontrada', 'O endereço não existe.', '#/', 'Voltar ao início');
