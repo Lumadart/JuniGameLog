@@ -36,6 +36,7 @@
     CFG.AUTHOR = { nome: txt(a.nome, '') || DEF.AUTHOR.nome, foto: txt(a.foto, ''), bio: txt(a.bio, DEF.AUTHOR.bio) };
     CFG.ABOUT = typeof s.sobre === 'string' ? s.sobre.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean) : DEF.ABOUT;
     CFG.SOCIAL = s.social && typeof s.social === 'object' ? s.social : DEF.SOCIAL;
+    CFG.LINKS = Array.isArray(s.links) ? s.links.slice(0, 3) : [];
     const pp = Number(s.porPagina);
     CFG.PER_PAGE = pp >= 3 && pp <= 50 ? Math.round(pp) : DEF.PER_PAGE;
     CFG.HOME = Object.assign({}, DEF.HOME, s.home && typeof s.home === 'object' ? s.home : {});
@@ -244,8 +245,8 @@
     const ico = new Map(), txt = [];
     list.forEach(p => { const m = PLAT_FA.find(([re]) => re.test(p)); if (m) { if (!ico.has(m[1])) ico.set(m[1], []); ico.get(m[1]).push(p); } else txt.push(p); });
     const mais = txt.length > 6 ? txt.length - 6 : 0;
-    return [...ico].map(([fa, ps]) => `<i class="fa-brands fa-${fa} pf" title="${esc(ps.join(', '))}" aria-label="${esc(ps.join(', '))}"></i>`).join('')
-      + (txt.length ? `<span class="ptxt">${esc(txt.slice(0, 6).join(' · '))}${mais ? ` <em title="${esc(txt.slice(6).join(', '))}">+${mais}</em>` : ''}</span>` : '');
+    return [...ico].map(([fa, ps]) => `<i class="fa-brands fa-${fa} pf" data-tip="${esc(ps.join(', '))}" aria-label="${esc(ps.join(', '))}"></i>`).join('')
+      + (txt.length ? `<span class="ptxt">${esc(txt.slice(0, 6).join(' · '))}${mais ? ` <em data-tip="${esc(txt.slice(6).join(', '))}">+${mais}</em>` : ''}</span>` : '');
   }
   const empty = (t, d) => `<div class="state"><h2>${esc(t)}</h2><p>${esc(d || '')}</p></div>`;
   const emptyBtn = (t, d, href, label) => `<div class="state"><h2>${esc(t)}</h2><p>${esc(d || '')}</p><a class="btn primary" href="${href}">${esc(label)}</a></div>`;
@@ -280,13 +281,29 @@
 
   /* ================= cabeçalho / rodapé ================= */
   const NAV = [['inicio', '#/', 'Início'], ['resenhas', '#/resenhas', 'Resenhas'], ['generos', '#/generos', 'Gêneros'], ['listas', '#/listas', 'Listas'], ['sobre', '#/sobre', 'Sobre']];
+  const SOC_FA = [['instagram', 'instagram', 'Instagram'], ['youtube', 'youtube', 'YouTube'], ['twitch', 'twitch', 'Twitch'], ['x', 'x-twitter', 'X'], ['tiktok', 'tiktok', 'TikTok'], ['discord', 'discord', 'Discord'], ['steam', 'steam', 'Steam'],
+    ['facebook', 'facebook', 'Facebook'], ['threads', 'threads', 'Threads'], ['bluesky', 'bluesky', 'Bluesky'], ['reddit', 'reddit-alien', 'Reddit'], ['github', 'github', 'GitHub'], ['telegram', 'telegram', 'Telegram'],
+    ['spotify', 'spotify', 'Spotify'], ['pinterest', 'pinterest', 'Pinterest'], ['linkedin', 'linkedin-in', 'LinkedIn'], ['whatsapp', 'whatsapp', 'WhatsApp']];
+  /* domínio -> ícone de marca (para os links livres) */
+  const HOST_FA = [[/instagram\.com/, 'instagram'], [/youtu(\.be|be\.com)/, 'youtube'], [/twitch\.tv/, 'twitch'], [/(^|\.)(x|twitter)\.com/, 'x-twitter'], [/tiktok\.com/, 'tiktok'], [/discord\.(gg|com)/, 'discord'],
+    [/steam(community|powered)\.com/, 'steam'], [/facebook\.com|fb\.com/, 'facebook'], [/threads\.net/, 'threads'], [/bsky\.app/, 'bluesky'], [/reddit\.com/, 'reddit-alien'], [/github\.com/, 'github'], [/(t\.me|telegram\.)/, 'telegram'],
+    [/spotify\.com/, 'spotify'], [/pinterest\./, 'pinterest'], [/linkedin\.com/, 'linkedin-in'], [/(wa\.me|whatsapp\.com)/, 'whatsapp'], [/twitter\.com/, 'x-twitter'], [/(playstation\.com|psnprofiles)/, 'playstation'], [/xbox\.com/, 'xbox'],
+    [/itch\.io/, 'itch-io'], [/patreon\.com/, 'patreon'], [/paypal\./, 'paypal'], [/behance\.net/, 'behance'], [/dribbble\.com/, 'dribbble'], [/medium\.com/, 'medium'], [/vimeo\.com/, 'vimeo'], [/soundcloud\.com/, 'soundcloud'], [/deviantart\.com/, 'deviantart'], [/mastodon/, 'mastodon'], [/kick\.com/, 'kickstarter-k'], [/letterboxd\.com/, 'letterboxd'], [/gog\.com/, 'gg'], [/epicgames\.com/, 'epic-games']];
+  const hostDe = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
   function socialLinks() {
     const s = CFG.SOCIAL || {}, out = [];
-    [['instagram', 'insta', 'Instagram'], ['youtube', 'yt', 'YouTube'], ['twitch', 'twitch', 'Twitch'], ['x', 'x', 'X'], ['tiktok', 'tiktok', 'TikTok'], ['discord', 'discord', 'Discord'], ['steam', 'steam', 'Steam']]
-      .forEach(([k, icon, label]) => { if (s[k]) out.push({ icon, label, href: s[k] }); });
+    SOC_FA.forEach(([k, fa, label]) => { if (s[k]) out.push({ fa, label, href: s[k] }); });
     if (s.email) out.push({ icon: 'mail', label: 'E-mail', href: 'mailto:' + s.email });
+    (CFG.LINKS || []).forEach(l => {
+      const host = hostDe(l.url); if (!host) return;
+      const m = HOST_FA.find(([re]) => re.test(host));
+      out.push({ label: l.nome || host, href: l.url, img: safeUrl(l.icone) || '', fa: !l.icone && m ? m[1] : '', fav: !l.icone && !m ? 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host) + '&sz=64' : '' });
+    });
     return out.filter(o => /^(https?:|mailto:)/i.test(o.href));
   }
+  const socIcon = o => o.fa ? `<i class="fa-brands fa-${o.fa}"></i>` : o.icon ? ic(o.icon)
+    : `<img class="socimg" src="${esc(o.img || o.fav)}" alt="" loading="lazy" referrerpolicy="no-referrer"${o.fav ? ` onerror="this.replaceWith(Object.assign(document.createElement('i'),{className:'fa-brands fa-link'}))"` : ''}>`;
+  const socA = o => `<a href="${esc(o.href)}" target="_blank" rel="noopener" aria-label="${esc(o.label)}" data-tip="${esc(o.label)}">${socIcon(o)}</a>`;
   const brandHtml = () => `<span class="logo">${ic('gamepad')}</span><span><b>${esc(CFG.SITE_NAME)}</b>${CFG.TAGLINE ? `<small>${esc(CFG.TAGLINE)}</small>` : ''}</span>`;
   function renderChrome() {
     const soc = socialLinks();
@@ -295,7 +312,7 @@
       <button class="burger" id="burger" aria-label="Menu">${ic('menu')}</button>
       <nav class="nav" id="nav">${NAV.map(([k, h, l]) => `<a href="${h}" data-nav="${k}">${l}</a>`).join('')}</nav>
       <div class="top-r">
-        ${soc.length ? `<div class="social">${soc.map(o => `<a href="${esc(o.href)}" target="_blank" rel="noopener" aria-label="${o.label}" title="${o.label}">${ic(o.icon)}</a>`).join('')}</div>` : ''}
+        ${soc.length ? `<div class="social">${soc.map(socA).join('')}</div>` : ''}
         <form class="search" id="sform" role="search">${ic('search')}<input id="sq" type="search" placeholder="Buscar jogos..." aria-label="Buscar jogos"></form>
       </div></div>`;
     $('#sform').addEventListener('submit', e => { e.preventDefault(); const v = $('#sq').value.trim(); document.body.classList.remove('menu'); location.hash = '#/resenhas' + (v ? '?q=' + enc(v) : ''); });
@@ -310,7 +327,7 @@
       <div><a class="brand" href="#/">${brandHtml()}</a>${CFG.RODAPE ? `<p>${esc(CFG.RODAPE)}</p>` : ''}</div>
       <div><h4>Navegação</h4><ul>${NAV.map(([, h, l]) => `<li><a href="${h}">${l}</a></li>`).join('')}</ul></div>
       <div><h4>Categorias populares</h4><ul>${top.length ? top.map(([g]) => `<li><a href="#/genero/${enc(g)}">${esc(g)}</a></li>`).join('') : '<li>—</li>'}</ul></div>
-      <div><h4>Conecte-se</h4>${soc.length ? `<div class="social">${soc.map(o => `<a href="${esc(o.href)}" target="_blank" rel="noopener" aria-label="${o.label}" title="${o.label}">${ic(o.icon)}</a>`).join('')}</div>` : '<p style="margin:0">Em breve.</p>'}</div>
+      <div><h4>Conecte-se</h4>${soc.length ? `<div class="social">${soc.map(socA).join('')}</div>` : '<p style="margin:0">Em breve.</p>'}</div>
     </div><div class="foot-bot"><span>© ${new Date().getFullYear()} ${esc(CFG.SITE_NAME)}${CFG.TAGLINE ? ' · ' + esc(CFG.TAGLINE) : ''}.</span><span>${esc(CFG.COPY)}</span></div>`;
   }
   function setNav(key) { $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === key)); }
@@ -381,8 +398,8 @@
     if ('IntersectionObserver' in window) new IntersectionObserver(es => hold(!es[0].isIntersecting), { threshold: .2 }).observe(el);
   }
 
-  const DUR = [['', 'Qualquer duração'], ['0-10', 'Até 10h'], ['10-30', '10 a 30h'], ['30-60', '30 a 60h'], ['60-', 'Mais de 60h']];
-  const NOTAMIN = [['', 'Qualquer nota'], ['7', '7 ou mais'], ['8', '8 ou mais'], ['9', '9 ou mais']];
+  const DUR = [['', 'Tempo de jogo'], ['0-10', 'Até 10h'], ['10-30', '10 a 30h'], ['30-60', '30 a 60h'], ['60-', 'Mais de 60h']];
+  const NOTAMIN = [['', 'Nota mínima'], ['7', '7 ou mais'], ['8', '8 ou mais'], ['9', '9 ou mais']];
   let VIEW = 'list'; try { VIEW = localStorage.getItem('junigami:view') || 'list'; } catch (e) {}
   function listPage(q, fixedGen) {
     const base = J().filter(j => !isQuero(j));
@@ -403,19 +420,19 @@
         <div class="ph-h"><div><h1>${esc(title)}</h1><p class="pdesc">${esc(desc)}</p></div><div class="count" id="cnt"></div></div>
         <div class="filters">
           <label class="fsearch">${ic('search')}<input id="fq" type="search" placeholder="Buscar por título..." value="${esc(f.q)}" aria-label="Buscar"></label>
+          <div class="vt" role="group" aria-label="Visualização"><button type="button" data-v="list" data-tip="Lista" aria-label="Lista">${ic('menu')}</button><button type="button" data-v="grid" data-tip="Grade" aria-label="Grade">${ic('grid')}</button></div>
+          <button type="button" class="fclear" id="fclear" data-tip="Limpar filtros" aria-label="Limpar filtros">${ic('xc')}<span>Limpar</span></button>
+          <span class="fbreak"></span>
+          <select id="fs" aria-label="Status">${opt(STATUS_PLAYED, f.status, 'Status')}</select>
+          ${fixedGen ? '' : `<select id="fg" aria-label="Gênero">${opt(gens, f.gen, 'Gênero')}</select>`}
+          <select id="fn" aria-label="Nota mínima">${opt2(NOTAMIN, f.nota)}</select>
+          <select id="fd" aria-label="Tempo de jogo">${opt2(DUR, f.dur)}</select>
           <select id="fo" aria-label="Ordenar">${opt2(SORT_LABELS, f.sort)}</select>
-          <div class="vt" role="group" aria-label="Visualização"><button type="button" data-v="list" aria-label="Lista">${ic('menu')}</button><button type="button" data-v="grid" aria-label="Grade">${ic('grid')}</button></div>
         </div>
         <div id="results"></div><div class="pager" id="pager"></div></div>
       <aside class="pside">
         ${sideGens(fixedGen)}
         ${platList.length ? sbox('Plataformas', '<div class="splat">' + platList.map(([p, n]) => `<button type="button" data-plat="${esc(p)}">${platIco(p)}<span>${esc(p)}</span><em>${n}</em></button>`).join('') + '</div>') : ''}
-        ${sbox('Filtrar por', `<div class="sfil">
-          <label>Status<select id="fs">${opt(STATUS_PLAYED, f.status, 'Todos os status')}</select></label>
-          ${fixedGen ? '' : `<label>Gênero<select id="fg">${opt(gens, f.gen, 'Todos os gêneros')}</select></label>`}
-          <label>Nota mínima<select id="fn">${opt2(NOTAMIN, f.nota)}</select></label>
-          <label>Tempo de jogo<select id="fd">${opt2(DUR, f.dur)}</select></label>
-          <button type="button" class="btn line" id="fclear">Limpar filtros</button></div>`)}
         ${sideHot()}
       </aside></div></div>`;
 
@@ -434,6 +451,7 @@
       $('#pager').innerHTML = pagerHtml(f.page, pages);
       $$('.vt button', app).forEach(b => b.classList.toggle('on', b.dataset.v === VIEW));
       $$('[data-plat]', app).forEach(b => b.classList.toggle('on', b.dataset.plat === f.plat));
+      $('#fclear').disabled = !(f.q || f.status || f.plat || f.nota || f.dur || (!fixedGen && f.gen) || f.sort !== 'recentes');
       const p = new URLSearchParams();
       if (f.q) p.set('q', f.q); if (f.status) p.set('status', f.status); if (f.plat) p.set('plat', f.plat); if (f.nota) p.set('nota', f.nota); if (f.dur) p.set('dur', f.dur);
       if (!fixedGen && f.gen) p.set('gen', f.gen); if (f.sort !== 'recentes') p.set('sort', f.sort); if (f.page > 1) p.set('page', f.page);
@@ -447,7 +465,7 @@
     [['fs', 'status'], ['fg', 'gen'], ['fn', 'nota'], ['fd', 'dur'], ['fo', 'sort']].forEach(([id, k]) => { const el = $('#' + id); if (el) el.addEventListener('change', e => { f[k] = e.target.value; f.page = 1; update(); }); });
     $('.vt', app).addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; VIEW = b.dataset.v; try { localStorage.setItem('junigami:view', VIEW); } catch (x) {} update(); });
     $('.splat', app) && $('.splat', app).addEventListener('click', e => { const b = e.target.closest('[data-plat]'); if (!b) return; f.plat = f.plat === b.dataset.plat ? '' : b.dataset.plat; f.page = 1; update(); });
-    $('#fclear').addEventListener('click', () => { f.status = f.plat = f.nota = f.dur = f.q = ''; if (!fixedGen) f.gen = ''; f.page = 1; $('#fq').value = ''; ['fs', 'fg', 'fn', 'fd'].forEach(id => { const el = $('#' + id); if (el) el.value = ''; }); update(); });
+    $('#fclear').addEventListener('click', () => { f.status = f.plat = f.nota = f.dur = f.q = ''; f.sort = 'recentes'; if (!fixedGen) f.gen = ''; f.page = 1; $('#fq').value = ''; ['fs', 'fg', 'fn', 'fd'].forEach(id => { const el = $('#' + id); if (el) el.value = ''; }); $('#fo').value = 'recentes'; update(); });
     $('#pager').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (b && !b.disabled) { f.page = +b.dataset.page; update(true); } });
     update();
   }
@@ -497,7 +515,7 @@
 
     const RC = { 'Sim': 'rc-Sim', 'Talvez': 'rc-Talvez', 'Não': 'rc-Nao', 'Nunca': 'rc-Nunca', 'Nem morto': 'rc-Nem-morto' };
     const stxt = s => s ? `<span style="color:${STATUS_COLORS[s] || 'inherit'}">${esc(s)}</span>` : '';
-    const clsf = j.classificacao ? `<span class="cbadge" title="Classificação indicativa" style="--c:${CLASS_COLORS[j.classificacao] || '#999'}">${esc(j.classificacao)}</span>` : '';
+    const clsf = j.classificacao ? `<span class="cbadge" data-tip="Classificação indicativa" style="--c:${CLASS_COLORS[j.classificacao] || '#999'}">${esc(j.classificacao)}</span>` : '';
     const stats = [['Status', stxt(j.status)], ['Classificação', clsf], ['Tempo de jogo', j.tempoJogo != null ? fnum(j.tempoJogo) + ' horas' : ''], ['Dificuldade', esc(j.dificuldade)], ['Replay', esc(j.replay)],
       ['Recomendo', j.recomendo ? `<span class="${RC[j.recomendo] || ''}">${esc(j.recomendo)}</span>` : '']];
     const shots = j.screenshots;
@@ -564,7 +582,7 @@
       <div class="ph-h"><h1>Sobre o ${esc(CFG.SITE_NAME)}</h1></div>
       <div class="about"><div class="prose">${(CFG.ABOUT || []).map(p => `<p>${esc(p)}</p>`).join('') || '<p>Em breve.</p>'}</div>
         <div><div class="box"><h3>Quem escreve</h3><div class="author"><div class="avatar">${avatar}</div><div><b>${esc(au.nome || CFG.SITE_NAME)}</b><p>${esc(au.bio || '')}</p></div></div></div>
-        ${soc.length ? `<div class="box" style="margin-top:16px"><h3>Vamos conversar?</h3><ul class="contact">${soc.map(o => `<li><a href="${esc(o.href)}" target="_blank" rel="noopener">${ic(o.icon)}${o.label}</a></li>`).join('')}</ul></div>` : ''}</div></div></div>`;
+        ${soc.length ? `<div class="box" style="margin-top:16px"><h3>Vamos conversar?</h3><ul class="contact">${soc.map(o => `<li><a href="${esc(o.href)}" target="_blank" rel="noopener">${socIcon(o)}${esc(o.label)}</a></li>`).join('')}</ul></div>` : ''}</div></div></div>`;
   }
 
   /* ================= lightbox / copiar ================= */
@@ -792,4 +810,19 @@
   renderChrome();
   load();
   setInterval(() => { if (!DEMO && !document.hidden) load(); }, 5 * 60 * 1000); // atualiza sozinho a cada 5 min
+})();
+
+/* ===== tooltips personalizados ===== */
+(function () {
+  const t = document.createElement('div'); t.className = 'tip'; t.setAttribute('role', 'tooltip'); document.body.appendChild(t);
+  let alvo = null;
+  const pos = () => { if (!alvo) return; const r = alvo.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight; const x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)); let y = r.top - h - 10; if (y < 8) y = r.bottom + 10; t.style.left = x + 'px'; t.style.top = y + 'px'; };
+  const mostrar = el => { alvo = el; t.textContent = el.dataset.tip; t.classList.add('on'); pos(); };
+  const esconder = () => { alvo = null; t.classList.remove('on'); };
+  const achar = e => { const el = e.target.closest && e.target.closest('[title],[data-tip]'); if (!el) return null; if (el.hasAttribute('title')) { const v = el.getAttribute('title'); el.removeAttribute('title'); if (v) { el.dataset.tip = v; if (!el.getAttribute('aria-label') && !el.textContent.trim()) el.setAttribute('aria-label', v); } } return el.dataset.tip ? el : null; };
+  document.addEventListener('mouseover', e => { const el = achar(e); if (el) mostrar(el); else if (alvo && !alvo.contains(e.target)) esconder(); });
+  document.addEventListener('mouseout', e => { if (alvo && !alvo.contains(e.relatedTarget)) esconder(); });
+  document.addEventListener('focusin', e => { const el = achar(e); if (el) mostrar(el); });
+  document.addEventListener('focusout', esconder);
+  addEventListener('scroll', esconder, true); document.addEventListener('click', esconder, true);
 })();
