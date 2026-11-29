@@ -16,7 +16,7 @@
     ABOUT: BASE.ABOUT || ['Este é o meu diário de jogos: um lugar para registrar o que joguei, o que quero jogar e, principalmente, o que eu realmente achei de cada um.', 'Aqui você encontra resenhas sinceras, notas por categoria e listas pessoais. Sem patrocínio e sem pressa: a opinião é só minha.'],
     SOCIAL: BASE.SOCIAL || {},
     PER_PAGE: BASE.PER_PAGE || 10,
-    HOME: Object.assign({ finalizados: true, ultimas: true, top10: true, generos: true }, BASE.HOME || {}),
+    HOME: Object.assign({ finalizados: true, ultimas: true, top10: true, posts: true, generos: true }, BASE.HOME || {}),
     HERO: { qtd: 5, seg: 7 },
     FUNDO: { url: '', modo: 'cobrir', escurecer: 60, tamanho: 0 }
   };
@@ -60,7 +60,7 @@
   const app = document.getElementById('app');
   const REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const FINE = window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches;
-  let DATA = { jogos: [], tema: null };
+  let DATA = { jogos: [], tema: null, posts: [] };
   let DEMO = false, lastSig = '', loaded = false;
 
   /* ================= utilidades ================= */
@@ -165,6 +165,10 @@
     };
   }
   const J = () => DATA.jogos;
+  const POSTS = () => DATA.posts;
+  const normPost = p => ({ id: String(p.id), titulo: String(p.titulo), resumo: String(p.resumo || ''), capa: safeUrl(p.capa), tags: (Array.isArray(p.tags) ? p.tags : String(p.tags || '').split(',')).map(t => String(t).trim()).filter(Boolean), data: String(p.data || '').slice(0, 10), jogoId: String(p.jogoId || ''), texto: String(p.texto || '') });
+  const readMin = p => Math.max(1, Math.round(p.texto.split(/\s+/).filter(Boolean).length / 200));
+
   const isQuero = j => j.status === 'Quero jogar';
   const hasScore = j => j.notas.final != null;
   const hasReview = j => !!String(j.resenha || '').trim();
@@ -195,6 +199,32 @@
     return `<div class="pic ${cls || ''}" style="--h:${hue(title)}"><span class="ph">${esc(initials(title))}</span>${u ? `<img src="${esc(u)}" alt="${esc(title)}" loading="lazy" referrerpolicy="no-referrer">` : ''}</div>`;
   }
   const chip = s => s ? `<span class="schip" style="--c:${STATUS_COLORS[s] || '#888'}">${esc(s)}</span>` : '';
+  /* Markdown simples e seguro (usado no site e na prévia do formulário) */
+  function mdHtml(src) {
+    const E = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const inl = s => E(s)
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, t, u) => '<a href="' + u + '" target="_blank" rel="noopener">' + t + '</a>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*(?!\s)([^*]+?)\*(?!\*)/g, '$1<em>$2</em>');
+    const L = String(src || '').replace(/\r/g, '').split('\n'), out = []; let i = 0, para = [];
+    const flush = () => { if (para.length) { out.push('<p>' + para.map(inl).join('<br>') + '</p>'); para = []; } };
+    const img = ln => { const m = /^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)(?:\{(larga|esq|dir)\})?$/.exec(ln.trim()); return m ? { alt: m[1], url: m[2], mode: m[3] || 'larga' } : null; };
+    const fig = (g, cls) => '<figure' + (cls ? ' class="' + cls + '"' : '') + '><img src="' + E(g.url) + '" alt="' + E(g.alt) + '" loading="lazy" referrerpolicy="no-referrer">' + (g.alt ? '<figcaption>' + inl(g.alt) + '</figcaption>' : '') + '</figure>';
+    while (i < L.length) {
+      const t = L[i].trim(); let m;
+      if (!t) { flush(); i++; continue; }
+      if (t === ':::galeria') { flush(); const gs = []; i++; while (i < L.length && L[i].trim() !== ':::') { const g = img(L[i]); if (g) gs.push(g); i++; } i++; if (gs.length) out.push('<div class="gal n' + Math.min(gs.length, 4) + '">' + gs.map(g => fig(g)).join('') + '</div>'); continue; }
+      const g = img(t); if (g) { flush(); out.push(fig(g, 'fig ' + g.mode)); i++; continue; }
+      if ((m = /^(#{2,3})\s+(.+)$/.exec(t))) { flush(); out.push('<h' + m[1].length + '>' + inl(m[2]) + '</h' + m[1].length + '>'); i++; continue; }
+      if (/^-{3,}$/.test(t)) { flush(); out.push('<hr>'); i++; continue; }
+      if (t[0] === '>') { flush(); const q = []; while (i < L.length && L[i].trim()[0] === '>') { q.push(L[i].trim().replace(/^>\s?/, '')); i++; } out.push('<blockquote>' + q.map(inl).join('<br>') + '</blockquote>'); continue; }
+      if (/^[-*]\s+/.test(t)) { flush(); const it = []; while (i < L.length && /^[-*]\s+/.test(L[i].trim())) { it.push(L[i].trim().replace(/^[-*]\s+/, '')); i++; } out.push('<ul>' + it.map(x => '<li>' + inl(x) + '</li>').join('') + '</ul>'); continue; }
+      if (/^\d+[.)]\s+/.test(t)) { flush(); const it = []; while (i < L.length && /^\d+[.)]\s+/.test(L[i].trim())) { it.push(L[i].trim().replace(/^\d+[.)]\s+/, '')); i++; } out.push('<ol>' + it.map(x => '<li>' + inl(x) + '</li>').join('') + '</ol>'); continue; }
+      para.push(t); i++;
+    }
+    flush(); return out.join('\n');
+  }
+  
   function sec(title, icon, href, body, label) {
     return `<section class="sec"><div class="sec-h"><span class="ico">${ic(icon)}</span><h2>${esc(title)}</h2>${href ? `<a class="btn line" href="${href}">${esc(label || 'Ver todos')}</a>` : ''}</div>${body}</section>`;
   }
@@ -280,7 +310,8 @@
   }
 
   /* ================= cabeçalho / rodapé ================= */
-  const NAV = [['inicio', '#/', 'Início'], ['resenhas', '#/resenhas', 'Resenhas'], ['top10', '#/top10', 'Top 10'], ['generos', '#/generos', 'Gêneros'], ['listas', '#/listas', 'Listas'], ['sobre', '#/sobre', 'Sobre']];
+  const NAV_ALL = [['inicio', '#/', 'Início'], ['resenhas', '#/resenhas', 'Resenhas'], ['top10', '#/top10', 'Top 10'], ['blog', '#/blog', 'Blog'], ['generos', '#/generos', 'Gêneros'], ['listas', '#/listas', 'Listas'], ['sobre', '#/sobre', 'Sobre']];
+  const NAV = () => NAV_ALL.filter(([k]) => k !== 'blog' || POSTS().length);
   const SOC_FA = [['instagram', 'instagram', 'Instagram'], ['youtube', 'youtube', 'YouTube'], ['twitch', 'twitch', 'Twitch'], ['x', 'x-twitter', 'X'], ['tiktok', 'tiktok', 'TikTok'], ['discord', 'discord', 'Discord'], ['steam', 'steam', 'Steam'],
     ['facebook', 'facebook', 'Facebook'], ['threads', 'threads', 'Threads'], ['bluesky', 'bluesky', 'Bluesky'], ['reddit', 'reddit-alien', 'Reddit'], ['github', 'github', 'GitHub'], ['telegram', 'telegram', 'Telegram'],
     ['spotify', 'spotify', 'Spotify'], ['pinterest', 'pinterest', 'Pinterest'], ['linkedin', 'linkedin-in', 'LinkedIn'], ['whatsapp', 'whatsapp', 'WhatsApp']];
@@ -310,7 +341,7 @@
     $('#header').innerHTML = `<div class="top-in">
       <a class="brand" href="#/" aria-label="${esc(CFG.SITE_NAME)}">${brandHtml()}</a>
       <button class="burger" id="burger" aria-label="Menu">${ic('menu')}</button>
-      <nav class="nav" id="nav">${NAV.map(([k, h, l]) => `<a href="${h}" data-nav="${k}">${l}</a>`).join('')}</nav>
+      <nav class="nav" id="nav">${NAV().map(([k, h, l]) => `<a href="${h}" data-nav="${k}">${l}</a>`).join('')}</nav>
       <div class="top-r">
         ${soc.length ? `<div class="social">${soc.map(socA).join('')}</div>` : ''}
         <form class="search" id="sform" role="search">${ic('search')}<input id="sq" type="search" placeholder="Buscar jogos..." aria-label="Buscar jogos"></form>
@@ -325,7 +356,7 @@
     const soc = socialLinks(), top = genreStats().slice(0, 6);
     $('#footer').innerHTML = `<div class="foot-in">
       <div><a class="brand" href="#/">${brandHtml()}</a>${CFG.RODAPE ? `<p>${esc(CFG.RODAPE)}</p>` : ''}</div>
-      <div><h4>Navegação</h4><ul>${NAV.map(([, h, l]) => `<li><a href="${h}">${l}</a></li>`).join('')}</ul></div>
+      <div><h4>Navegação</h4><ul>${NAV().map(([, h, l]) => `<li><a href="${h}">${l}</a></li>`).join('')}</ul></div>
       <div><h4>Categorias populares</h4><ul>${top.length ? top.map(([g]) => `<li><a href="#/genero/${enc(g)}">${esc(g)}</a></li>`).join('') : '<li>—</li>'}</ul></div>
       <div><h4>Conecte-se</h4>${soc.length ? `<div class="social">${soc.map(socA).join('')}</div>` : '<p style="margin:0">Em breve.</p>'}</div>
     </div><div class="foot-bot"><span>© ${new Date().getFullYear()} ${esc(CFG.SITE_NAME)}${CFG.TAGLINE ? ' · ' + esc(CFG.TAGLINE) : ''}.</span><span>${esc(CFG.COPY)}</span></div>`;
@@ -366,6 +397,7 @@
     if (H.finalizados !== false && fin.length) html += sec('Jogos que passaram pelo controle', 'gamepad', '#/listas/finalizados', rail(fin));
     if (H.ultimas !== false && reviews.length) html += sec('Últimas resenhas', 'pen', '#/resenhas', `<div class="rgrid">${reviews.slice(0, 4).map(rcard).join('')}</div>`, 'Ver todas as resenhas');
     if (H.top10 !== false && top10.length) html += sec('Meu Top 10', 'trophy', '#/top10', rail(top10, true));
+    if (H.posts !== false && POSTS().length) html += sec('Do blog', 'pen', '#/blog', `<div class="pgrid">${POSTS().slice(0, 3).map(p => pcard(p)).join('')}</div>`, 'Ver todos os posts');
     if (H.generos !== false && gens.length) html += sec('Navegue por gênero', 'gamepad', '#/generos', `<div class="gtiles">${gens.map(([g, n]) => gtile(g, n)).join('')}</div>`);
     app.innerHTML = html + '</div>';
     initHero(app);
@@ -510,6 +542,41 @@
       vazio: 'Lista vazia', vazioDesc: 'Ainda não há jogos nesta lista.', crumbs: `<a href="#/">Início</a>${ic('chr')}<span>Listas</span>` });
   }
 
+  /* ================= Blog ================= */
+  function pcard(p, big) {
+    return `<a class="pcard${big ? ' big' : ''}" href="#/post/${enc(p.id)}">${pic(p.capa, p.titulo, 'pimg')}<div class="pbody">
+      ${p.tags.length ? `<div class="ptags">${p.tags.slice(0, 3).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}<h3>${esc(p.titulo)}</h3>${p.resumo ? `<p>${esc(p.resumo)}</p>` : ''}
+      <div class="pfoot">${p.data ? `<span>${ic('cal')}${esc(fdata(p.data))}</span>` : ''}<span>${ic('clock')}${readMin(p)} min de leitura</span></div></div></a>`;
+  }
+  function blog(q) {
+    setMeta('Blog', 'Textos, opiniões e novidades.');
+    const tag = q.get('tag') || '', page = Math.max(1, parseInt(q.get('page'), 10) || 1);
+    const tags = [...new Set(POSTS().flatMap(p => p.tags))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const list = POSTS().filter(p => !tag || p.tags.includes(tag)), per = 9, pages = Math.max(1, Math.ceil(list.length / per)), pg = Math.min(page, pages);
+    const items = list.slice((pg - 1) * per, pg * per);
+    const href = (t, n) => '#/blog' + (t || n > 1 ? '?' + [t ? 'tag=' + enc(t) : '', n > 1 ? 'page=' + n : ''].filter(Boolean).join('&') : '');
+    app.innerHTML = `<div class="wrap page"><nav class="crumbs"><a href="#/">Início</a>${ic('chr')}<span>Blog</span></nav>
+      <div class="ph-h"><div><h1>Blog</h1><p class="pdesc">Textos, opiniões e novidades que não cabem numa resenha.</p></div><div class="count"><b>${list.length}</b> ${list.length === 1 ? 'post' : 'posts'}</div></div>
+      ${tags.length ? `<div class="tagbar"><a href="#/blog" class="${tag ? '' : 'on'}">Todos</a>${tags.map(t => `<a href="${href(t, 1)}" class="${t === tag ? 'on' : ''}">${esc(t)}</a>`).join('')}</div>` : ''}
+      ${items.length ? `<div class="pgrid">${items.map((p, i) => pcard(p, pg === 1 && i === 0 && !tag && items.length > 1)).join('')}</div>` : empty('Nenhum post', 'Ainda não há posts por aqui.')}
+      <div class="pager" id="pager">${pagerHtml(pg, pages)}</div></div>`;
+    $('#pager').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (b && !b.disabled) { location.hash = href(tag, +b.dataset.page); } });
+  }
+  function postPage(id) {
+    const ps = POSTS(), i = ps.findIndex(p => p.id === id), p = ps[i];
+    if (!p) { setMeta('Post não encontrado'); app.innerHTML = emptyBtn('Post não encontrado', 'Esse post não existe ou foi removido.', '#/blog', 'Ver o blog'); return; }
+    setMeta(p.titulo, p.resumo);
+    const jogo = p.jogoId && J().find(j => String(j.id) === p.jogoId);
+    const nx = ps[i - 1], pv = ps[i + 1];
+    app.innerHTML = `<article class="wrap page post"><nav class="crumbs"><a href="#/">Início</a>${ic('chr')}<a href="#/blog">Blog</a>${ic('chr')}<span>${esc(p.titulo)}</span></nav>
+      <header class="post-h">${p.tags.length ? `<div class="ptags">${p.tags.map(t => `<a href="#/blog?tag=${enc(t)}">${esc(t)}</a>`).join('')}</div>` : ''}<h1>${esc(p.titulo)}</h1>${p.resumo ? `<p class="lead">${esc(p.resumo)}</p>` : ''}
+        <div class="pfoot">${p.data ? `<span>${ic('cal')}${esc(fdata(p.data))}</span>` : ''}<span>${ic('clock')}${readMin(p)} min de leitura</span></div></header>
+      ${p.capa ? `<figure class="post-cover"><img src="${esc(p.capa)}" alt="" referrerpolicy="no-referrer"></figure>` : ''}
+      <div class="prose">${mdHtml(p.texto)}</div>
+      ${jogo ? `<div class="post-game"><h3>Jogo relacionado</h3>${row(jogo)}</div>` : ''}
+      ${(nx || pv) ? `<nav class="post-nav">${pv ? `<a href="#/post/${enc(pv.id)}" class="prev"><small>← Anterior</small><b>${esc(pv.titulo)}</b></a>` : '<span></span>'}${nx ? `<a href="#/post/${enc(nx.id)}" class="next"><small>Próximo →</small><b>${esc(nx.titulo)}</b></a>` : '<span></span>'}</nav>` : ''}</article>`;
+  }
+
   /* ================= Top 10 ================= */
   function top10Page() {
     setMeta('Meu Top 10', 'Os dez jogos que mais marcaram.');
@@ -633,7 +700,7 @@
     })(t0);
   }
   /* aparece suavemente ao rolar a página */
-  const REVEAL_SEL = '.sec,.hero,.rcard,.ggrid>.gcard,.rail .gcard,.gtile,.row,.block,.box,.verdict,.stats,.tabs,.wish,.jposter,.pcgrid li,.state,.ph-h,.filters';
+  const REVEAL_SEL = '.pcard,.post-h,.prose,.sec,.hero,.rcard,.ggrid>.gcard,.rail .gcard,.gtile,.row,.block,.box,.verdict,.stats,.tabs,.wish,.jposter,.pcgrid li,.state,.ph-h,.filters';
   const IO = ('IntersectionObserver' in window && !REDUCED) ? new IntersectionObserver(ents => {
     ents.forEach(en => {
       if (!en.isIntersecting) return;
@@ -746,7 +813,7 @@
     const path = qi < 0 ? h : h.slice(0, qi), q = new URLSearchParams(qi < 0 ? '' : h.slice(qi + 1));
     const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
     const [a, b] = parts;
-    const navKey = { jogo: 'resenhas', genero: 'generos' }[a] || a || 'inicio';
+    const navKey = { jogo: 'resenhas', genero: 'generos', post: 'blog' }[a] || a || 'inicio';
     setNav(navKey); document.body.classList.remove('menu');
     switch (a) {
       case undefined: home(); break;
@@ -755,6 +822,8 @@
       case 'genero': b ? listPage(q, b) : generos(); break;
       case 'listas': listas(b, q); break;
       case 'top10': top10Page(); break;
+      case 'blog': blog(q); break;
+      case 'post': postPage(b); break;
       case 'jogo': jogo(b); break;
       case 'sobre': sobre(); break;
       default: setMeta('Página não encontrada'); app.innerHTML = emptyBtn('Página não encontrada', 'O endereço não existe.', '#/', 'Voltar ao início');
@@ -772,7 +841,8 @@
     if (loaded && sig === lastSig) return;
     lastSig = sig;
     if (d.site) { applySite(d.site); try { localStorage.setItem('junigami:site', JSON.stringify(d.site)); } catch (e) {} }
-    DATA = { jogos: (Array.isArray(d.jogos) ? d.jogos : []).filter(j => j && j.titulo).map(normalize), tema: d.tema || null };
+    DATA = { jogos: (Array.isArray(d.jogos) ? d.jogos : []).filter(j => j && j.titulo).map(normalize), tema: d.tema || null,
+      posts: (Array.isArray(d.posts) ? d.posts : []).filter(p => p && p.id && p.titulo).map(normPost).sort((x, y) => String(y.data).localeCompare(String(x.data))) };
     if (DATA.tema) applyTheme(DATA.tema);
     const first = !loaded; loaded = true;
     renderChrome();
@@ -815,6 +885,8 @@
   document.addEventListener('click', e => {
     const rb = e.target.closest('[data-rail]');
     if (rb) { const rl = rb.parentElement.querySelector('.rail'); rl.scrollBy({ left: +rb.dataset.rail * rl.clientWidth * .85, behavior: 'smooth' }); }
+    const pi = e.target.closest && e.target.closest('.prose img');
+    if (pi) { const all = $$('.prose img'); openLB(all.map(x => x.src), Math.max(0, all.indexOf(pi))); return; }
     const z = e.target.closest('[data-zoom]');
     if (z) { const u = safeUrl((J().find(x => String(x.id) === decodeURIComponent((location.hash.split('/')[2] || '').split('?')[0])) || {}).capa); if (u) openLB([u], 0); }
   });
