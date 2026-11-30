@@ -18,9 +18,62 @@
     PER_PAGE: BASE.PER_PAGE || 10,
     HOME: Object.assign({ finalizados: true, ultimas: true, top10: true, posts: true, generos: true }, BASE.HOME || {}),
     HERO: { qtd: 5, seg: 7 },
+    LIVE: { canal: '', tag: true, mini: true },
     FUNDO: { url: '', modo: 'cobrir', escurecer: 60, tamanho: 0 }
   };
   const CFG = JSON.parse(JSON.stringify(DEF));
+
+  /* ---------- Twitch: tag "ao vivo" e miniplayer mudo ---------- */
+  function twLogin(v) { const t = String(v || '').trim(), m = /twitch\.tv\/([A-Za-z0-9_]{3,25})/i.exec(t) || /^@?([A-Za-z0-9_]{3,25})$/.exec(t); return m ? m[1].toLowerCase() : ''; }
+  const LIVE = { on: false, canal: '', embed: null, fechado: false };
+  try { LIVE.fechado = sessionStorage.getItem('junigami:miniX') === '1'; } catch (e) {}
+  function liveTagHtml() {
+    const c = CFG.LIVE; if (!c.canal || !c.tag) return '';
+    return `<a class="live-tag ${LIVE.on ? 'on' : 'off'}" id="liveTag" href="https://www.twitch.tv/${c.canal}" target="_blank" rel="noopener" data-tip="${LIVE.on ? 'Ao vivo na Twitch agora' : 'Canal offline no momento'}"><i></i><span>${LIVE.on ? 'Ao vivo' : 'Offline'}</span></a>`;
+  }
+  function liveRefresh() {
+    const t = $('#liveTag'); if (t) { t.className = 'live-tag ' + (LIVE.on ? 'on' : 'off'); t.dataset.tip = LIVE.on ? 'Ao vivo na Twitch agora' : 'Canal offline no momento'; t.querySelector('span').textContent = LIVE.on ? 'Ao vivo' : 'Offline'; }
+    const m = $('#mini'); if (m) m.classList.toggle('show', LIVE.on && CFG.LIVE.mini && !LIVE.fechado);
+    document.body.classList.toggle('is-live', LIVE.on);
+  }
+  function liveSetState(v) {
+    LIVE.on = !!v;
+    try { const p = LIVE.embed && LIVE.embed.getPlayer(); if (p) { p.setMuted(true); if (!LIVE.on || LIVE.fechado) p.pause(); } } catch (e) {}
+    liveRefresh();
+  }
+  function liveSetup() {
+    const c = CFG.LIVE;
+    if (c.canal === LIVE.canal) { liveRefresh(); return; }
+    LIVE.canal = c.canal; LIVE.on = false; LIVE.embed = null;
+    let m = $('#mini'); if (m) m.remove();
+    liveRefresh();
+    const t = $('#liveTag'); if (t && !c.canal) t.remove();
+    if (!c.canal || !/^https?:$/.test(location.protocol)) return; /* a Twitch só funciona em site publicado */
+    m = document.createElement('div'); m.className = 'mini'; m.id = 'mini';
+    m.innerHTML = `<div class="mini-h"><span class="live-tag on"><i></i><span>Ao vivo</span></span><b>${esc(c.canal)}</b><a href="https://www.twitch.tv/${c.canal}" target="_blank" rel="noopener" aria-label="Abrir na Twitch" data-tip="Abrir na Twitch">${ic('ext')}</a><button type="button" id="miniX" aria-label="Fechar" data-tip="Fechar">×</button></div><div class="mini-v" id="miniV"></div>`;
+    document.body.appendChild(m);
+    $('#miniX').onclick = () => { LIVE.fechado = true; try { sessionStorage.setItem('junigami:miniX', '1'); } catch (e) {} liveSetState(LIVE.on); };
+    const start = () => {
+      if (LIVE.canal !== c.canal || !window.Twitch || !window.Twitch.Embed) return;
+      try {
+        const em = new window.Twitch.Embed('miniV', { width: '100%', height: '100%', channel: c.canal, parent: [location.hostname], muted: true, autoplay: true, layout: 'video' });
+        LIVE.embed = em;
+        em.addEventListener(window.Twitch.Embed.VIDEO_READY, () => {
+          const p = em.getPlayer(); p.setMuted(true);
+          p.addEventListener(window.Twitch.Player.ONLINE, () => liveSetState(true));
+          p.addEventListener(window.Twitch.Player.OFFLINE, () => liveSetState(false));
+        });
+      } catch (e) {}
+    };
+    if (window.Twitch && window.Twitch.Embed) start();
+    else { const s = document.createElement('script'); s.src = 'https://embed.twitch.tv/embed/v1.js'; s.async = true; s.onload = start; document.head.appendChild(s); }
+  }
+  document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('#liveTag'); if (!t || !LIVE.on || !CFG.LIVE.mini) return;
+    e.preventDefault(); LIVE.fechado = false; try { sessionStorage.removeItem('junigami:miniX'); } catch (er) {}
+    try { const p = LIVE.embed && LIVE.embed.getPlayer(); if (p) { p.setMuted(true); p.play(); } } catch (er) {}
+    liveRefresh();
+  });
 
   /* aplica as configurações vindas da planilha (aba "Site" do formulário) */
   function applySite(s) {
@@ -42,10 +95,13 @@
     CFG.HOME = Object.assign({}, DEF.HOME, s.home && typeof s.home === 'object' ? s.home : {});
     const he = s.hero && typeof s.hero === 'object' ? s.hero : {}, lim = (v, mn, mx, d) => { v = Number(v); return v >= mn && v <= mx ? Math.round(v) : d; };
     CFG.HERO = { qtd: lim(he.qtd, 1, 8, DEF.HERO.qtd), seg: lim(he.seg, 3, 30, DEF.HERO.seg) };
+    const lv = s.live && typeof s.live === 'object' ? s.live : {};
+    CFG.LIVE = { canal: twLogin(lv.canal) || twLogin(CFG.SOCIAL && CFG.SOCIAL.twitch), tag: lv.tag !== false, mini: lv.mini !== false };
     const fu = s.fundo && typeof s.fundo === 'object' ? s.fundo : {};
     CFG.FUNDO = { url: typeof fu.url === 'string' ? fu.url.trim() : '', modo: fu.modo === 'repetir' ? 'repetir' : 'cobrir', escurecer: lim(fu.escurecer, 0, 90, DEF.FUNDO.escurecer), tamanho: lim(fu.tamanho, 0, 800, 0) };
     applyFundo();
     setFavicon(CFG.ICONE);
+    liveSetup();
   }
   /* imagem de fundo do site (única ou repetida) */
   function applyFundo() {
@@ -108,6 +164,7 @@
     gamepad: '<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258A4 4 0 0 0 17.32 5z"/>',
     search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
     arr: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+    ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
     chl: '<path d="m15 18-6-6 6-6"/>', chr: '<path d="m9 18 6-6-6-6"/>', chu: '<path d="m18 15-6-6-6 6"/>',
     clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
     cal: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
@@ -205,6 +262,8 @@
     const inl = s => E(s)
       .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, t, u) => '<a href="' + u + '" target="_blank" rel="noopener">' + t + '</a>')
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/__(.+?)__/g, '<u>$1</u>')
+      .replace(/~~(.+?)~~/g, '<s>$1</s>')
       .replace(/(^|[^*])\*(?!\s)([^*]+?)\*(?!\*)/g, '$1<em>$2</em>');
     const L = String(src || '').replace(/\r/g, '').split('\n'), out = []; let i = 0, para = [];
     const flush = () => { if (para.length) { out.push('<p>' + para.map(inl).join('<br>') + '</p>'); para = []; } };
@@ -343,6 +402,7 @@
       <button class="burger" id="burger" aria-label="Menu">${ic('menu')}</button>
       <nav class="nav" id="nav">${NAV().map(([k, h, l]) => `<a href="${h}" data-nav="${k}">${l}</a>`).join('')}</nav>
       <div class="top-r">
+        ${liveTagHtml()}
         ${soc.length ? `<div class="social">${soc.map(socA).join('')}</div>` : ''}
         <form class="search" id="sform" role="search">${ic('search')}<input id="sq" type="search" placeholder="Buscar jogos..." aria-label="Buscar jogos"></form>
       </div></div>`;
@@ -396,7 +456,6 @@
     let html = heroHtml + `<div class="wrap">`;
     if (H.finalizados !== false && fin.length) html += sec('Jogos que passaram pelo controle', 'gamepad', '#/listas/finalizados', rail(fin));
     if (H.ultimas !== false && reviews.length) html += sec('Últimas resenhas', 'pen', '#/resenhas', `<div class="rgrid">${reviews.slice(0, 4).map(rcard).join('')}</div>`, 'Ver todas as resenhas');
-    if (H.top10 !== false && top10.length) html += sec('Meu Top 10', 'trophy', '#/top10', rail(top10, true));
     if (H.posts !== false && POSTS().length) html += sec('Do blog', 'pen', '#/blog', `<div class="pgrid">${POSTS().slice(0, 3).map(p => pcard(p)).join('')}</div>`, 'Ver todos os posts');
     if (H.generos !== false && gens.length) html += sec('Navegue por gênero', 'gamepad', '#/generos', `<div class="gtiles">${gens.map(([g, n]) => gtile(g, n)).join('')}</div>`);
     app.innerHTML = html + '</div>';
@@ -568,13 +627,22 @@
     setMeta(p.titulo, p.resumo);
     const jogo = p.jogoId && J().find(j => String(j.id) === p.jogoId);
     const nx = ps[i - 1], pv = ps[i + 1];
-    app.innerHTML = `<article class="wrap page post"><nav class="crumbs"><a href="#/">Início</a>${ic('chr')}<a href="#/blog">Blog</a>${ic('chr')}<span>${esc(p.titulo)}</span></nav>
+    const rec = ps.filter(x => x.id !== p.id).slice(0, 5);
+    const allTags = [...new Set(ps.flatMap(x => x.tags))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const side = [
+      rec.length ? sbox('Matérias recentes', '<div class="shl">' + rec.map(x => `<a href="#/post/${enc(x.id)}">${pic(x.capa, x.titulo, 'simg')}<b>${esc(x.titulo)}<small class="sdt">${x.data ? esc(fdata(x.data)) : ''}</small></b></a>`).join('') + '</div>') : '',
+      allTags.length ? sbox('Tags', '<div class="tagbar tcloud">' + allTags.map(t => `<a href="#/blog?tag=${enc(t)}" class="${p.tags.includes(t) ? 'on' : ''}">${esc(t)}</a>`).join('') + '</div>') : '',
+      jogo ? sbox('Jogo relacionado', '<div class="shl">' + `<a href="${lnk(jogo)}">${pic(jogo.capa || jogo.screenshots[0], jogo.titulo, 'simg')}<b>${esc(jogo.titulo)}</b>${hasScore(jogo) ? `<span>${nota(jogo.notas.final)}<small>/10</small></span>` : ''}</a></div>`) : '',
+      sbox('Navegue pelo site', '<div class="slinks">' + NAV().filter(([k]) => k !== 'inicio').map(([k, h, l]) => `<a href="${h}">${l}${ic('chr')}</a>`).join('') + '</div>')
+    ].join('');
+    app.innerHTML = `<div class="wrap page post"><nav class="crumbs"><a href="#/">Início</a>${ic('chr')}<a href="#/blog">Blog</a>${ic('chr')}<span>${esc(p.titulo)}</span></nav>
+      <div class="post-layout"><article class="post-main">
       <header class="post-h">${p.tags.length ? `<div class="ptags">${p.tags.map(t => `<a href="#/blog?tag=${enc(t)}">${esc(t)}</a>`).join('')}</div>` : ''}<h1>${esc(p.titulo)}</h1>${p.resumo ? `<p class="lead">${esc(p.resumo)}</p>` : ''}
         <div class="pfoot">${p.data ? `<span>${ic('cal')}${esc(fdata(p.data))}</span>` : ''}<span>${ic('clock')}${readMin(p)} min de leitura</span></div></header>
       ${p.capa ? `<figure class="post-cover"><img src="${esc(p.capa)}" alt="" referrerpolicy="no-referrer"></figure>` : ''}
       <div class="prose">${mdHtml(p.texto)}</div>
-      ${jogo ? `<div class="post-game"><h3>Jogo relacionado</h3>${row(jogo)}</div>` : ''}
-      ${(nx || pv) ? `<nav class="post-nav">${pv ? `<a href="#/post/${enc(pv.id)}" class="prev"><small>← Anterior</small><b>${esc(pv.titulo)}</b></a>` : '<span></span>'}${nx ? `<a href="#/post/${enc(nx.id)}" class="next"><small>Próximo →</small><b>${esc(nx.titulo)}</b></a>` : '<span></span>'}</nav>` : ''}</article>`;
+      ${(nx || pv) ? `<nav class="post-nav">${pv ? `<a href="#/post/${enc(pv.id)}" class="prev"><small>← Anterior</small><b>${esc(pv.titulo)}</b></a>` : '<span></span>'}${nx ? `<a href="#/post/${enc(nx.id)}" class="next"><small>Próximo →</small><b>${esc(nx.titulo)}</b></a>` : '<span></span>'}</nav>` : ''}
+      </article><aside class="post-side">${side}</aside></div></div>`;
   }
 
   /* ================= Top 10 ================= */
