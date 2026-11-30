@@ -675,7 +675,9 @@ body.has-bg:after{background:rgba(10,10,14,var(--bgdim,.6))}
 .post-h .lead{font-size:19px;line-height:1.5;color:#c4c6d4;margin:0 0 16px}
 .post-cover{margin:0 0 30px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);aspect-ratio:16/9;background:var(--panel)}
 .post-cover img{width:100%;height:100%;object-fit:cover;display:block}
-.prose{margin:0;font-size:17.5px;line-height:1.8;color:#dcdde8}
+.prose{margin:0;font-size:16px;line-height:1.75;font-weight:400;color:#dcdde8}
+.prose p,.prose li,.prose blockquote{font-weight:400}
+.prose strong,.prose b{font-weight:700}
 .prose:after{content:"";display:block;clear:both}
 .post .prose p{text-indent:1.6em;margin:0 0 1.1em;max-width:none}
 .prose h2,.prose h3{clear:both;font-family:var(--display);text-transform:uppercase;letter-spacing:.03em;line-height:1.1;margin:1.8em 0 .6em;color:#fff}
@@ -712,7 +714,7 @@ body.has-bg:after{background:rgba(10,10,14,var(--bgdim,.6))}
 .slinks a:first-child{border-top:0}
 .slinks a:hover{color:var(--acc);padding-left:8px}
 @media (max-width:1100px){.post-layout{grid-template-columns:1fr}.post-side{position:static}}
-@media (max-width:640px){.prose{font-size:16.5px}.prose .fig.esq,.prose .fig.dir{float:none;width:100%;margin:1.6em 0}.prose .gal.n3{grid-template-columns:repeat(2,1fr)}.post-nav{grid-template-columns:1fr}}
+@media (max-width:640px){.prose{font-size:15.5px}.prose .fig.esq,.prose .fig.dir{float:none;width:100%;margin:1.6em 0}.prose .gal.n3{grid-template-columns:repeat(2,1fr)}.post-nav{grid-template-columns:1fr}}
 
 /* ---------- Twitch: tag "ao vivo" e miniplayer ---------- */
 .live-tag{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:2px;font:700 12px var(--display);letter-spacing:.14em;text-transform:uppercase;border:1px solid var(--line);color:var(--mut);white-space:nowrap;transition:color .2s,border-color .2s,background .2s}
