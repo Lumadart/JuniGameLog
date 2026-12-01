@@ -18,51 +18,65 @@
     PER_PAGE: BASE.PER_PAGE || 10,
     HOME: Object.assign({ finalizados: true, ultimas: true, top10: true, posts: true, generos: true }, BASE.HOME || {}),
     HERO: { qtd: 5, seg: 7 },
-    LIVE: { canal: '', tag: true, mini: true },
+    LIVE: { canal: '', secao: true },
     FUNDO: { url: '', modo: 'cobrir', escurecer: 60, tamanho: 0 }
   };
   const CFG = JSON.parse(JSON.stringify(DEF));
 
-  /* ---------- Twitch: tag "ao vivo" e miniplayer mudo ---------- */
+  /* ---------- Twitch: faixa "live" abaixo do banner da página inicial ---------- */
   function twLogin(v) { const t = String(v || '').trim(), m = /twitch\.tv\/([A-Za-z0-9_]{3,25})/i.exec(t) || /^@?([A-Za-z0-9_]{3,25})$/.exec(t); return m ? m[1].toLowerCase() : ''; }
-  const LIVE = { on: false, canal: '', embed: null, fechado: false };
-  try { LIVE.fechado = sessionStorage.getItem('junigami:miniX') === '1'; } catch (e) {}
-  function liveTagHtml() {
-    const c = CFG.LIVE; if (!c.canal || !c.tag) return '';
-    return `<a class="live-tag ${LIVE.on ? 'on' : 'off'}" id="liveTag" href="https://www.twitch.tv/${c.canal}" target="_blank" rel="noopener" data-tip="${LIVE.on ? 'Ao vivo na Twitch agora' : 'Canal offline no momento'}"><i></i><span>${LIVE.on ? 'Ao vivo' : 'Offline'}</span></a>`;
+  const LIVE = { on: false, canal: '', embed: null, host: null, modal: null, timer: null };
+  const liveOk = () => CFG.LIVE.canal && CFG.LIVE.secao;
+  const liveUrl = (x) => 'https://www.twitch.tv/' + (x || '') + CFG.LIVE.canal;
+  function liveStripHtml() { return liveOk() ? '<section class="wrap livebar-w"><div class="livebar" id="livestrip"></div></section>' : ''; }
+  function twEmbed(el, muted) {
+    if (!window.Twitch || !window.Twitch.Embed) return null;
+    try { return new window.Twitch.Embed(el.id, { width: '100%', height: '100%', channel: CFG.LIVE.canal, parent: [location.hostname], muted: muted, autoplay: true, layout: 'video' }); } catch (e) { console.warn('[live] erro ao criar o player', e); return null; }
   }
-  function liveRefresh() {
-    const t = $('#liveTag'); if (t) { t.className = 'live-tag ' + (LIVE.on ? 'on' : 'off'); t.dataset.tip = LIVE.on ? 'Ao vivo na Twitch agora' : 'Canal offline no momento'; t.querySelector('span').textContent = LIVE.on ? 'Ao vivo' : 'Offline'; }
-    const m = $('#mini'), ver = LIVE.on && CFG.LIVE.mini && !LIVE.fechado;
-    if (m) { m.classList.toggle('show', ver); if (ver && !LIVE.embed) liveEmbed(); }
-    document.body.classList.toggle('is-live', LIVE.on);
+  function twLoad(cb) {
+    if (window.Twitch && window.Twitch.Embed) return cb();
+    if (LIVE.loading) { LIVE.loading.push(cb); return; }
+    LIVE.loading = [cb];
+    const sc = document.createElement('script'); sc.src = 'https://embed.twitch.tv/embed/v1.js'; sc.async = true;
+    sc.onload = () => { const l = LIVE.loading; LIVE.loading = null; l.forEach(f => f()); };
+    sc.onerror = () => { LIVE.loading = null; console.warn('[live] não foi possível carregar o player da Twitch'); };
+    document.head.appendChild(sc);
   }
-  function liveSetState(v) {
-    LIVE.on = !!v;
-    try { const p = LIVE.embed && LIVE.embed.getPlayer(); if (p) { p.setMuted(true); if (!LIVE.on || LIVE.fechado) p.pause(); } } catch (e) {}
-    liveRefresh();
+  /* desenha a faixa conforme o estado (offline: fina, com os botões; ao vivo: com o player pequeno) */
+  function livePaint() {
+    const el = $('#livestrip'); if (!el) { LIVE.host = null; LIVE.embed = null; return; }
+    if (!liveOk()) { el.parentNode.remove(); return; }
+    const c = CFG.LIVE, on = LIVE.on, tw = `<i class="fa-brands fa-twitch"></i>`;
+    if (on) {
+      if (LIVE.host && document.body.contains(LIVE.host) && !LIVE.modal) return; /* já está desenhado e tocando */
+      el.className = 'livebar on';
+      el.innerHTML = `<div class="lb-txt"><span class="live-tag on"><i></i><span>Ao vivo</span></span><h3>${esc(c.canal)} está ao vivo agora!</h3><p>Entre na live e bata um papo. O player abaixo está mudo; abra o player grande ou vá direto para o canal.</p>
+        <div class="lb-btns"><button type="button" class="btn primary" id="liveBig">${ic('play')}<span>Abrir player</span></button><a class="btn" href="${liveUrl()}" target="_blank" rel="noopener">${tw}<span>Ir para o canal</span></a></div></div>
+        <div class="lb-v" id="liveV"></div>`;
+      $('#liveBig').onclick = liveOpenBig;
+      LIVE.host = $('#liveV'); LIVE.embed = null;
+      if (!LIVE.modal) twLoad(() => { if (LIVE.host && document.body.contains(LIVE.host) && !LIVE.embed) LIVE.embed = twEmbed(LIVE.host, true); });
+    } else {
+      LIVE.host = null; LIVE.embed = null;
+      el.className = 'livebar off';
+      el.innerHTML = `<span class="lb-ic">${tw}</span><div class="lb-txt"><span class="live-tag off"><i></i><span>Offline</span></span><h3>${esc(c.canal)} não está ao vivo agora</h3><p>Siga o canal na Twitch para ser avisado quando a próxima live começar.</p></div>
+        <div class="lb-btns"><a class="btn primary" href="${liveUrl()}" target="_blank" rel="noopener">${tw}<span>Ver o canal</span></a><a class="btn" href="${liveUrl('subs/')}" target="_blank" rel="noopener"><span>Inscrever-se</span></a></div>`;
+    }
   }
-  /* player da Twitch: só é criado quando o miniplayer vai aparecer (a Twitch exige player visível e com pelo menos 400x300) */
-  function liveEmbed() {
-    const c = CFG.LIVE; if (LIVE.embed || LIVE.criando || !$('#miniV')) return;
-    const start = () => {
-      LIVE.criando = false;
-      if (LIVE.canal !== c.canal || LIVE.embed || !window.Twitch || !window.Twitch.Embed) return;
-      try {
-        const em = new window.Twitch.Embed('miniV', { width: '100%', height: '100%', channel: c.canal, parent: [location.hostname], muted: true, autoplay: true, layout: 'video' });
-        LIVE.embed = em;
-        em.addEventListener(window.Twitch.Embed.VIDEO_READY, () => {
-          const p = em.getPlayer(); p.setMuted(true);
-          p.addEventListener(window.Twitch.Player.ONLINE, () => { if (!LIVE.api) liveSetState(true); });
-          p.addEventListener(window.Twitch.Player.OFFLINE, () => { if (!LIVE.api) liveSetState(false); });
-        });
-      } catch (e) { console.warn('[live] erro ao criar o player', e); }
-    };
-    LIVE.criando = true;
-    if (window.Twitch && window.Twitch.Embed) start();
-    else { const sc = document.createElement('script'); sc.src = 'https://embed.twitch.tv/embed/v1.js'; sc.async = true; sc.onload = start; sc.onerror = () => { LIVE.criando = false; console.warn('[live] não foi possível carregar o player da Twitch'); }; document.head.appendChild(sc); }
+  function liveOpenBig() {
+    if (LIVE.modal) return;
+    const m = document.createElement('div'); m.className = 'livemodal'; m.innerHTML = `<button type="button" class="lm-x" aria-label="Fechar">×</button><div class="lm-v" id="liveBigV"></div>`;
+    document.body.appendChild(m); LIVE.modal = m;
+    const el = $('#livestrip'); if (el) el.querySelector('#liveV') && (el.querySelector('#liveV').innerHTML = '');
+    LIVE.embed = null;
+    twLoad(() => { if (LIVE.modal) LIVE.modalEmbed = twEmbed($('#liveBigV'), false); });
+    const fechar = () => { document.removeEventListener('keydown', esc_); m.remove(); LIVE.modal = null; LIVE.modalEmbed = null; LIVE.host = null; livePaint(); };
+    const esc_ = e => { if (e.key === 'Escape') fechar(); };
+    document.addEventListener('keydown', esc_);
+    m.addEventListener('click', e => { if (e.target === m || e.target.closest('.lm-x')) fechar(); });
   }
-  /* detecção: pergunta a um serviço público se o canal está no ar (o player da Twitch não avisa bem quando está escondido) */
+  function liveSetState(v) { if (LIVE.on === !!v && LIVE.painted) return; LIVE.on = !!v; LIVE.painted = true; livePaint(); }
+  /* detecção: pergunta a um serviço público se o canal está no ar */
   async function liveCheck() {
     const canal = LIVE.canal; if (!canal || document.hidden) return;
     try {
@@ -70,34 +84,19 @@
       const t = (await r.text()).trim();
       if (canal !== LIVE.canal) return;
       if (!r.ok || !t) throw new Error('sem resposta');
-      LIVE.api = true;
       liveSetState(!/offline|could not be found|not found|error|invalid/i.test(t));
-    } catch (e) {
-      if (LIVE.api === undefined || LIVE.api === false) { LIVE.api = false; console.warn('[live] detecção externa indisponível, usando só o player', e); if (!LIVE.embedOculto) { LIVE.embedOculto = true; const mm = $('#mini'); if (mm) mm.classList.add('probe'); liveEmbed(); } }
-    }
+    } catch (e) { console.warn('[live] não foi possível verificar se o canal está ao vivo', e); }
   }
   function liveSetup() {
     const c = CFG.LIVE;
-    if (c.canal === LIVE.canal) { liveRefresh(); return; }
+    if (c.canal === LIVE.canal) { livePaint(); return; }
     clearInterval(LIVE.timer);
-    LIVE.canal = c.canal; LIVE.on = false; LIVE.embed = null; LIVE.api = undefined; LIVE.criando = false; LIVE.embedOculto = false;
-    let m = $('#mini'); if (m) m.remove();
-    liveRefresh();
-    const t = $('#liveTag'); if (t && !c.canal) t.remove();
+    LIVE.canal = c.canal; LIVE.on = false; LIVE.painted = false; LIVE.embed = null; LIVE.host = null;
+    livePaint();
     if (!c.canal || !/^https?:$/.test(location.protocol)) return; /* a Twitch só funciona em site publicado */
-    m = document.createElement('div'); m.className = 'mini'; m.id = 'mini';
-    m.innerHTML = `<div class="mini-h"><span class="live-tag on"><i></i><span>Ao vivo</span></span><b>${esc(c.canal)}</b><a href="https://www.twitch.tv/${c.canal}" target="_blank" rel="noopener" aria-label="Abrir na Twitch" data-tip="Abrir na Twitch">${ic('ext')}</a><button type="button" id="miniX" aria-label="Fechar" data-tip="Fechar">×</button></div><div class="mini-v" id="miniV"></div>`;
-    document.body.appendChild(m);
-    $('#miniX').onclick = () => { LIVE.fechado = true; try { sessionStorage.setItem('junigami:miniX', '1'); } catch (e) {} liveSetState(LIVE.on); };
     liveCheck(); LIVE.timer = setInterval(liveCheck, 90 * 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) liveCheck(); });
   }
-  document.addEventListener('click', e => {
-    const t = e.target.closest && e.target.closest('#liveTag'); if (!t || !LIVE.on || !CFG.LIVE.mini) return;
-    e.preventDefault(); LIVE.fechado = false; try { sessionStorage.removeItem('junigami:miniX'); } catch (er) {}
-    try { const p = LIVE.embed && LIVE.embed.getPlayer(); if (p) { p.setMuted(true); p.play(); } } catch (er) {}
-    liveRefresh();
-  });
 
   /* aplica as configurações vindas da planilha (aba "Site" do formulário) */
   function applySite(s) {
@@ -120,7 +119,7 @@
     const he = s.hero && typeof s.hero === 'object' ? s.hero : {}, lim = (v, mn, mx, d) => { v = Number(v); return v >= mn && v <= mx ? Math.round(v) : d; };
     CFG.HERO = { qtd: lim(he.qtd, 1, 8, DEF.HERO.qtd), seg: lim(he.seg, 3, 30, DEF.HERO.seg) };
     const lv = s.live && typeof s.live === 'object' ? s.live : {};
-    CFG.LIVE = { canal: twLogin(lv.canal) || twLogin(CFG.SOCIAL && CFG.SOCIAL.twitch), tag: lv.tag !== false, mini: lv.mini !== false };
+    CFG.LIVE = { canal: twLogin(lv.canal) || twLogin(CFG.SOCIAL && CFG.SOCIAL.twitch), secao: lv.secao !== false };
     const fu = s.fundo && typeof s.fundo === 'object' ? s.fundo : {};
     CFG.FUNDO = { url: typeof fu.url === 'string' ? fu.url.trim() : '', modo: fu.modo === 'repetir' ? 'repetir' : 'cobrir', escurecer: lim(fu.escurecer, 0, 90, DEF.FUNDO.escurecer), tamanho: lim(fu.tamanho, 0, 800, 0) };
     applyFundo();
@@ -188,6 +187,7 @@
     gamepad: '<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258A4 4 0 0 0 17.32 5z"/>',
     search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
     arr: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+    play: '<polygon points="6 3 20 12 6 21 6 3"/>',
     ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
     chl: '<path d="m15 18-6-6 6-6"/>', chr: '<path d="m9 18 6-6-6-6"/>', chu: '<path d="m18 15-6-6-6 6"/>',
     clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
@@ -426,7 +426,6 @@
       <button class="burger" id="burger" aria-label="Menu">${ic('menu')}</button>
       <nav class="nav" id="nav">${NAV().map(([k, h, l]) => `<a href="${h}" data-nav="${k}">${l}</a>`).join('')}</nav>
       <div class="top-r">
-        ${liveTagHtml()}
         ${soc.length ? `<div class="social">${soc.map(socA).join('')}</div>` : ''}
         <form class="search" id="sform" role="search">${ic('search')}<input id="sq" type="search" placeholder="Buscar jogos..." aria-label="Buscar jogos"></form>
       </div></div>`;
@@ -477,7 +476,7 @@
       ${hs.length > 1 ? `<div class="wrap hctl"><div class="hdots">${hs.map((j, i) => `<button class="hdot${i ? '' : ' on'}" type="button" data-i="${i}" aria-label="${esc(j.titulo)}"><i></i><span>${esc(j.titulo)}</span></button>`).join('')}</div>
         <div class="hnavs"><button class="hnav" type="button" data-d="-1" aria-label="Anterior">${ic('arr')}</button><button class="hnav" type="button" data-d="1" aria-label="Próximo">${ic('arr')}</button></div></div>` : ''}</section>`;
 
-    let html = heroHtml + `<div class="wrap">`;
+    let html = heroHtml + liveStripHtml() + `<div class="wrap">`;
     if (H.finalizados !== false && fin.length) html += sec('Jogos que passaram pelo controle', 'gamepad', '#/listas/finalizados', rail(fin));
     if (H.ultimas !== false && reviews.length) html += sec('Últimas resenhas', 'pen', '#/resenhas', `<div class="rgrid">${reviews.slice(0, 4).map(rcard).join('')}</div>`, 'Ver todas as resenhas');
     if (H.posts !== false && POSTS().length) html += sec('Do blog', 'pen', '#/blog', `<div class="pgrid">${POSTS().slice(0, 3).map(p => pcard(p)).join('')}</div>`, 'Ver todos os posts');
@@ -922,7 +921,7 @@
     }
     renderFooter();
     if (!REDUCED) { app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter'); }
-    fx(app); initRails(app); markImgs(app);
+    fx(app); initRails(app); markImgs(app); livePaint();
     if (scroll) window.scrollTo(0, 0);
     onScroll();
   }
