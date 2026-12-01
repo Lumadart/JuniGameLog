@@ -33,7 +33,8 @@
   }
   function liveRefresh() {
     const t = $('#liveTag'); if (t) { t.className = 'live-tag ' + (LIVE.on ? 'on' : 'off'); t.dataset.tip = LIVE.on ? 'Ao vivo na Twitch agora' : 'Canal offline no momento'; t.querySelector('span').textContent = LIVE.on ? 'Ao vivo' : 'Offline'; }
-    const m = $('#mini'); if (m) m.classList.toggle('show', LIVE.on && CFG.LIVE.mini && !LIVE.fechado);
+    const m = $('#mini'), ver = LIVE.on && CFG.LIVE.mini && !LIVE.fechado;
+    if (m) { m.classList.toggle('show', ver); if (ver && !LIVE.embed) liveEmbed(); }
     document.body.classList.toggle('is-live', LIVE.on);
   }
   function liveSetState(v) {
@@ -41,10 +42,45 @@
     try { const p = LIVE.embed && LIVE.embed.getPlayer(); if (p) { p.setMuted(true); if (!LIVE.on || LIVE.fechado) p.pause(); } } catch (e) {}
     liveRefresh();
   }
+  /* player da Twitch: só é criado quando o miniplayer vai aparecer (a Twitch exige player visível e com pelo menos 400x300) */
+  function liveEmbed() {
+    const c = CFG.LIVE; if (LIVE.embed || LIVE.criando || !$('#miniV')) return;
+    const start = () => {
+      LIVE.criando = false;
+      if (LIVE.canal !== c.canal || LIVE.embed || !window.Twitch || !window.Twitch.Embed) return;
+      try {
+        const em = new window.Twitch.Embed('miniV', { width: '100%', height: '100%', channel: c.canal, parent: [location.hostname], muted: true, autoplay: true, layout: 'video' });
+        LIVE.embed = em;
+        em.addEventListener(window.Twitch.Embed.VIDEO_READY, () => {
+          const p = em.getPlayer(); p.setMuted(true);
+          p.addEventListener(window.Twitch.Player.ONLINE, () => { if (!LIVE.api) liveSetState(true); });
+          p.addEventListener(window.Twitch.Player.OFFLINE, () => { if (!LIVE.api) liveSetState(false); });
+        });
+      } catch (e) { console.warn('[live] erro ao criar o player', e); }
+    };
+    LIVE.criando = true;
+    if (window.Twitch && window.Twitch.Embed) start();
+    else { const sc = document.createElement('script'); sc.src = 'https://embed.twitch.tv/embed/v1.js'; sc.async = true; sc.onload = start; sc.onerror = () => { LIVE.criando = false; console.warn('[live] não foi possível carregar o player da Twitch'); }; document.head.appendChild(sc); }
+  }
+  /* detecção: pergunta a um serviço público se o canal está no ar (o player da Twitch não avisa bem quando está escondido) */
+  async function liveCheck() {
+    const canal = LIVE.canal; if (!canal || document.hidden) return;
+    try {
+      const r = await fetch('https://decapi.me/twitch/uptime/' + encodeURIComponent(canal), { cache: 'no-store' });
+      const t = (await r.text()).trim();
+      if (canal !== LIVE.canal) return;
+      if (!r.ok || !t) throw new Error('sem resposta');
+      LIVE.api = true;
+      liveSetState(!/offline|could not be found|not found|error|invalid/i.test(t));
+    } catch (e) {
+      if (LIVE.api === undefined || LIVE.api === false) { LIVE.api = false; console.warn('[live] detecção externa indisponível, usando só o player', e); if (!LIVE.embedOculto) { LIVE.embedOculto = true; const mm = $('#mini'); if (mm) mm.classList.add('probe'); liveEmbed(); } }
+    }
+  }
   function liveSetup() {
     const c = CFG.LIVE;
     if (c.canal === LIVE.canal) { liveRefresh(); return; }
-    LIVE.canal = c.canal; LIVE.on = false; LIVE.embed = null;
+    clearInterval(LIVE.timer);
+    LIVE.canal = c.canal; LIVE.on = false; LIVE.embed = null; LIVE.api = undefined; LIVE.criando = false; LIVE.embedOculto = false;
     let m = $('#mini'); if (m) m.remove();
     liveRefresh();
     const t = $('#liveTag'); if (t && !c.canal) t.remove();
@@ -53,20 +89,8 @@
     m.innerHTML = `<div class="mini-h"><span class="live-tag on"><i></i><span>Ao vivo</span></span><b>${esc(c.canal)}</b><a href="https://www.twitch.tv/${c.canal}" target="_blank" rel="noopener" aria-label="Abrir na Twitch" data-tip="Abrir na Twitch">${ic('ext')}</a><button type="button" id="miniX" aria-label="Fechar" data-tip="Fechar">×</button></div><div class="mini-v" id="miniV"></div>`;
     document.body.appendChild(m);
     $('#miniX').onclick = () => { LIVE.fechado = true; try { sessionStorage.setItem('junigami:miniX', '1'); } catch (e) {} liveSetState(LIVE.on); };
-    const start = () => {
-      if (LIVE.canal !== c.canal || !window.Twitch || !window.Twitch.Embed) return;
-      try {
-        const em = new window.Twitch.Embed('miniV', { width: '100%', height: '100%', channel: c.canal, parent: [location.hostname], muted: true, autoplay: true, layout: 'video' });
-        LIVE.embed = em;
-        em.addEventListener(window.Twitch.Embed.VIDEO_READY, () => {
-          const p = em.getPlayer(); p.setMuted(true);
-          p.addEventListener(window.Twitch.Player.ONLINE, () => liveSetState(true));
-          p.addEventListener(window.Twitch.Player.OFFLINE, () => liveSetState(false));
-        });
-      } catch (e) {}
-    };
-    if (window.Twitch && window.Twitch.Embed) start();
-    else { const s = document.createElement('script'); s.src = 'https://embed.twitch.tv/embed/v1.js'; s.async = true; s.onload = start; document.head.appendChild(s); }
+    liveCheck(); LIVE.timer = setInterval(liveCheck, 90 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) liveCheck(); });
   }
   document.addEventListener('click', e => {
     const t = e.target.closest && e.target.closest('#liveTag'); if (!t || !LIVE.on || !CFG.LIVE.mini) return;
