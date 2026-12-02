@@ -66,6 +66,11 @@
         data: '2026-09-30T12:00:00.000Z'
       }),
       J({
+        id: 9, titulo: 'Pixel Ranch', subtitulo: '', desenvolvedora: '', lancamento: '2023', plataformas: ['PC'], generos: ['Simulação'], classificacao: 'Livre',
+        capa: '', sinopse: '', screenshots: [], status: 'Finalizado', top10: null, destaque: false, notas: notas(null, null, null, null, null),
+        positivos: [], negativos: [], resenha: '', data: '2026-10-20T12:00:00.000Z'
+      }),
+      J({
         id: 5, titulo: 'Lanterna Vazia', subtitulo: 'Terror em um farol abandonado', desenvolvedora: 'Maré Negra',
         lancamento: '2024-10-31', plataformas: ['PC'], generos: ['Terror', 'Sobrevivência'], classificacao: '18',
         capa: '', sinopse: 'Você é o novo faroleiro de uma ilha onde a luz nunca deveria se apagar.',

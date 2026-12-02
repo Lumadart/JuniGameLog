@@ -187,6 +187,12 @@
     const d = new Date(iso); if (isNaN(d)) return '';
     return d.getDate() + ' de ' + MESES[d.getMonth()] + ', ' + d.getFullYear();
   }
+  function fdataC(iso) { /* dd/mm/aa */
+    if (!iso) return '';
+    const d = new Date(iso); if (isNaN(d)) return '';
+    const z = n => String(n).padStart(2, '0');
+    return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(2);
+  }
   function flanc(s) {
     const m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?/.exec(String(s || '')); if (!m) return '';
     if (!m[2]) return m[1];
@@ -218,6 +224,7 @@
     ext: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
     chl: '<path d="m15 18-6-6 6-6"/>', chr: '<path d="m9 18 6-6-6-6"/>', chu: '<path d="m18 15-6-6-6 6"/>',
     clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
     cal: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
     code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
     monitor: '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/>',
@@ -338,25 +345,29 @@
   function sec(title, icon, href, body, label) {
     return `<section class="sec"><div class="sec-h"><span class="ico">${ic(icon)}</span><h2>${esc(title)}</h2>${href ? `<a class="btn line" href="${href}">${esc(label || 'Ver todos')}</a>` : ''}</div>${body}</section>`;
   }
+  /* só jogos com resenha têm página própria; os outros viram cartões sem link */
+  const tagOpen = (j, cls) => hasReview(j) ? `<a class="${cls}" href="${lnk(j)}">` : `<div class="${cls} nolink">`;
+  const tagClose = j => hasReview(j) ? '</a>' : '</div>';
   function gcard(j, o) {
     o = o || {};
-    return `<a class="gcard" href="${lnk(j)}">${pic(j.capa, j.titulo, 'p34')}${o.rank ? `<span class="rank r${o.rank}">${o.rank}</span>` : ''}<div class="gc-foot"><b>${esc(j.titulo)}</b>${j.tempoJogo != null ? `<span class="hbadge">${fnum(j.tempoJogo)}h</span>` : ''}</div></a>`;
+    const info = !hasReview(j) ? `<small class="gc-info">${[j.data ? fdataC(j.data) : '', j.status || ''].filter(Boolean).map(esc).join(' · ')}</small>` : '';
+    return `${tagOpen(j, 'gcard')}${pic(j.capa, j.titulo, 'p34')}${o.rank ? `<span class="rank r${o.rank}">${o.rank}</span>` : ''}<div class="gc-foot"><span class="gc-t"><b>${esc(j.titulo)}</b>${info}</span>${j.tempoJogo != null ? `<span class="hbadge">${fnum(j.tempoJogo)}h</span>` : ''}</div>${tagClose(j)}`;
   }
   function rail(list, rank) {
     return `<div class="rail-wrap"><button class="rail-btn l" data-rail="-1" aria-label="Anterior">${ic('chl')}</button><div class="rail">${list.map((j, i) => gcard(j, rank ? { rank: j.top10 || i + 1 } : {})).join('')}</div><button class="rail-btn r" data-rail="1" aria-label="Próximo">${ic('chr')}</button></div>`;
   }
   function rcard(j) {
     return `<a class="rcard" href="${lnk(j)}"><div class="rc-img">${pic(j.capa || j.screenshots[0], j.titulo)}${hasScore(j) ? `<span class="sbadge">${nota(j.notas.final)}</span>` : ''}<h3>${esc(j.titulo)}</h3></div>
-      <div class="rc-body"><div class="rc-meta"><span>${esc(j.generos.slice(0, 2).join(' / '))}</span><span>${ic('cal')}${esc(fdata(j.data))}</span></div><p>${esc(exc(j, 95))}</p><span class="rc-link">Ler resenha ${ic('arr')}</span></div></a>`;
+      <div class="rc-body"><div class="rc-meta"><span>${esc(j.generos.slice(0, 2).join(' / '))}</span><span>${ic('cal')}${esc(fdataC(j.data))}</span></div><p>${esc(exc(j, 95))}</p><span class="rc-link">Ler resenha ${ic('arr')}</span></div></a>`;
   }
   function row(j, o) {
     o = o || {};
     const sc = j.notas.final, sep = '<i class="sep"></i>';
     const meta = [j.generos.length ? `<span>${esc(j.generos.slice(0, 2).join(' / '))}</span>` : '', j.tempoJogo != null ? `<span>${ic('clock')}${fnum(j.tempoJogo)}h</span>` : '', j.plataformas.length ? `<span>${esc(j.plataformas.slice(0, 2).join(', '))}</span>` : ''].filter(Boolean).join(sep);
-    return `<a class="row" href="${lnk(j)}">${o.rank ? `<span class="rowrank">${o.rank}</span>` : ''}${pic(j.capa || j.screenshots[0], j.titulo, 'rimg')}
-      <div class="rbody"><div class="rhead"><h3>${esc(j.titulo)}</h3>${j.data ? `<span class="rdate">${ic('cal')}${esc(fdata(j.data))}</span>` : ''}</div><p>${esc(exc(j, 150))}</p>
+    return `${tagOpen(j, 'row')}${o.rank ? `<span class="rowrank">${o.rank}</span>` : ''}${pic(j.capa || j.screenshots[0], j.titulo, 'rimg')}
+      <div class="rbody"><div class="rhead"><h3>${esc(j.titulo)}</h3>${j.data ? `<span class="rdate">${ic('cal')}${esc(fdataC(j.data))}</span>` : ''}</div><p>${esc(exc(j, 150))}</p>
       <div class="rmeta">${meta}${chip(j.status)}</div></div>
-      <div class="rscore">${sc != null ? `${cnt(sc)}<small>/10</small>` : ''}</div></a>`;
+      <div class="rscore">${sc != null ? `${cnt(sc)}<small>/10</small>` : ''}</div>${tagClose(j)}`;
   }
   /* ---- barra lateral das páginas internas ---- */
   const platIco = p => { const m = PLAT_FA.find(([re]) => re.test(p)); return m ? `<i class="fa-brands fa-${m[1]}"></i>` : ic('monitor'); };
@@ -494,9 +505,9 @@
       return `<article class="hslide${i ? '' : ' on'}"${i ? ' aria-hidden="true"' : ''}>${bg ? `<img class="hero-bg${capaU ? ' soft' : ''}" src="${esc(bg)}" alt="" referrerpolicy="no-referrer"${i ? ' loading="lazy"' : ''}>` : ''}<div class="hero-fade"></div>
         <div class="wrap jwrap"><div class="jinfo hinfo">
           <span class="tag-feat" style="--k:0">${j.destaque ? 'Resenha em destaque' : hasReview(j) ? 'Resenha recente' : 'Em destaque'}</span>
-          <h1 style="--k:1"><a href="${lnk(j)}">${esc(j.titulo)}</a></h1>${j.subtitulo ? `<div class="sub" style="--k:2">${esc(j.subtitulo)}</div>` : ''}
+          <h1 style="--k:1">${hasReview(j) ? `<a href="${lnk(j)}">${esc(j.titulo)}</a>` : esc(j.titulo)}</h1>${j.subtitulo ? `<div class="sub" style="--k:2">${esc(j.subtitulo)}</div>` : ''}
           <p style="--k:3">${esc(exc({ sinopse: j.sinopse }, 200))}</p>
-          <div class="hact" style="--k:4"><a class="btn primary" href="${lnk(j)}">${hasReview(j) ? 'Ler resenha completa' : 'Ver detalhes'} ${ic('arr')}</a></div>
+          <div class="hact" style="--k:4">${hasReview(j) ? `<a class="btn primary" href="${lnk(j)}">Ler resenha completa ${ic('arr')}</a>` : ''}</div>
         </div></div></article>`;
     };
     const heroHtml = `<section class="jhero hhero" aria-roledescription="carousel" aria-label="Destaques" tabindex="-1"><div class="hslides">${hs.map(hslide).join('')}</div>
@@ -504,7 +515,7 @@
         <div class="hnavs"><button class="hnav" type="button" data-d="-1" aria-label="Anterior">${ic('arr')}</button><button class="hnav" type="button" data-d="1" aria-label="Próximo">${ic('arr')}</button></div></div>` : ''}</section>`;
 
     let html = heroHtml + liveStripHtml() + `<div class="wrap">`;
-    if (H.finalizados !== false && fin.length) html += sec('Jogos que passaram pelo controle', 'gamepad', '#/listas/finalizados', rail(fin));
+    if (H.finalizados !== false && fin.length) html += `<section class="sec sec-slim"><div class="sec-h"><span class="ico">${ic('gamepad')}</span><h2>Jogos que passaram pelo controle</h2><span class="sec-n">${fin.length} ${fin.length === 1 ? 'jogo' : 'jogos'}</span><a class="btn line" href="#/listas/finalizados?v=grid">Ver todos</a></div></section>`;
     if (H.ultimas !== false && reviews.length) html += sec('Últimas resenhas', 'pen', '#/resenhas', `<div class="rgrid">${reviews.slice(0, 4).map(rcard).join('')}</div>`, 'Ver todas as resenhas');
     if (H.posts !== false && POSTS().length) html += sec('Do blog', 'pen', '#/blog', `<div class="pgrid">${POSTS().slice(0, 3).map(p => pcard(p)).join('')}</div>`, 'Ver todos os posts');
     if (H.generos !== false && gens.length) html += sec('Navegue por gênero', 'gamepad', '#/generos', `<div class="gtiles">${gens.map(([g, n]) => gtile(g, n)).join('')}</div>`);
@@ -544,6 +555,7 @@
   let VIEW = 'list'; try { VIEW = localStorage.getItem('junigami:view') || 'list'; } catch (e) {}
   /* Página de navegação reutilizável: Resenhas (simples), Gênero e Listas (completas) */
   function browse(o) {
+    { const v = o.q && o.q.get('v'); if (v === 'grid' || v === 'list') VIEW = v; }
     const q = o.q, fixedGen = o.fixedGen || '', simple = !!o.simple;
     const base = o.items;
     const uniq = a => [...new Set(a)].sort((x, y) => x.localeCompare(y, 'pt-BR'));
@@ -635,7 +647,7 @@
   const LISTAS = [
     ['jogando', 'Jogando agora', 'gamepad', j => j.status === 'Jogando', byDate],
     ['quero', 'Quero jogar', 'bookmark', isQuero, byDate],
-    ['finalizados', 'Finalizados', 'check', j => j.status === 'Finalizado', byDate],
+    ['finalizados', 'Finalizados', 'check', finished, byDate],
     ['platinados', '100% / Platinados', 'crown', j => j.status === '100% / Platinado', byDate],
     ['pausados', 'Pausados', 'pause', j => j.status === 'Pausado', byDate],
     ['abandonados', 'Abandonados', 'skull', j => j.status === 'Abandonado', byDate]
@@ -652,10 +664,11 @@
   }
 
   /* ================= Blog ================= */
+  const tagLine = (tags, link) => tags.length ? `<div class="ptags">${ic('tag')}<span>${tags.map((t, i) => (link ? `<a href="#/blog?tag=${enc(t)}">${esc(t)}</a>` : `<em>${esc(t)}</em>`) + (i < tags.length - 1 ? ', ' : '')).join('')}</span></div>` : '';
   function pcard(p, big) {
     return `<a class="pcard${big ? ' big' : ''}" href="#/post/${enc(p.id)}">${pic(p.capa, p.titulo, 'pimg')}<div class="pbody">
-      ${p.tags.length ? `<div class="ptags">${p.tags.slice(0, 3).map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''}<h3>${esc(p.titulo)}</h3>${p.resumo ? `<p>${esc(p.resumo)}</p>` : ''}
-      <div class="pfoot">${p.data ? `<span>${ic('cal')}${esc(fdata(p.data))}</span>` : ''}<span>${ic('clock')}${readMin(p)} min de leitura</span></div></div></a>`;
+      <h3>${esc(p.titulo)}</h3>${p.resumo ? `<p>${esc(p.resumo)}</p>` : ''}
+      <div class="pfoot">${p.data ? `<span>${ic('cal')}${esc(fdataC(p.data))}</span>` : ''}<span>${ic('clock')}${readMin(p)} min de leitura</span></div>${tagLine(p.tags.slice(0, 4), false)}</div></a>`;
   }
   function blog(q) {
     setMeta('Blog', 'Textos, opiniões e novidades.');
@@ -682,15 +695,16 @@
     const side = [
       rec.length ? sbox('Matérias recentes', '<div class="shl">' + rec.map(x => `<a href="#/post/${enc(x.id)}">${pic(x.capa, x.titulo, 'simg')}<b>${esc(x.titulo)}<small class="sdt">${x.data ? esc(fdata(x.data)) : ''}</small></b></a>`).join('') + '</div>') : '',
       allTags.length ? sbox('Tags', '<div class="tagbar tcloud">' + allTags.map(t => `<a href="#/blog?tag=${enc(t)}" class="${p.tags.includes(t) ? 'on' : ''}">${esc(t)}</a>`).join('') + '</div>') : '',
-      jogo ? sbox('Jogo relacionado', '<div class="shl">' + `<a href="${lnk(jogo)}">${pic(jogo.capa || jogo.screenshots[0], jogo.titulo, 'simg')}<b>${esc(jogo.titulo)}</b>${hasScore(jogo) ? `<span>${nota(jogo.notas.final)}<small>/10</small></span>` : ''}</a></div>`) : '',
+      jogo && hasReview(jogo) ? sbox('Jogo relacionado', '<div class="shl">' + `<a href="${lnk(jogo)}">${pic(jogo.capa || jogo.screenshots[0], jogo.titulo, 'simg')}<b>${esc(jogo.titulo)}</b>${hasScore(jogo) ? `<span>${nota(jogo.notas.final)}<small>/10</small></span>` : ''}</a></div>`) : '',
       sbox('Navegue pelo site', '<div class="slinks">' + NAV().filter(([k]) => k !== 'inicio').map(([k, h, l]) => `<a href="${h}">${l}${ic('chr')}</a>`).join('') + '</div>')
     ].join('');
     app.innerHTML = `<div class="wrap page post"><nav class="crumbs"><a href="#/">Início</a>${ic('chr')}<a href="#/blog">Blog</a>${ic('chr')}<span>${esc(p.titulo)}</span></nav>
       <div class="post-layout"><article class="post-main">
-      <header class="post-h">${p.tags.length ? `<div class="ptags">${p.tags.map(t => `<a href="#/blog?tag=${enc(t)}">${esc(t)}</a>`).join('')}</div>` : ''}<h1>${esc(p.titulo)}</h1>${p.resumo ? `<p class="lead">${esc(p.resumo)}</p>` : ''}
+      <header class="post-h"><h1>${esc(p.titulo)}</h1>${p.resumo ? `<p class="lead">${esc(p.resumo)}</p>` : ''}
         <div class="pfoot">${p.data ? `<span>${ic('cal')}${esc(fdata(p.data))}</span>` : ''}<span>${ic('clock')}${readMin(p)} min de leitura</span></div></header>
       ${p.capa ? `<figure class="post-cover"><img src="${esc(p.capa)}" alt="" referrerpolicy="no-referrer"></figure>` : ''}
       <div class="prose">${mdHtml(p.texto)}</div>
+      ${p.tags.length ? `<footer class="post-tags">${tagLine(p.tags, true)}</footer>` : ''}
       ${(nx || pv) ? `<nav class="post-nav">${pv ? `<a href="#/post/${enc(pv.id)}" class="prev"><small>← Anterior</small><b>${esc(pv.titulo)}</b></a>` : '<span></span>'}${nx ? `<a href="#/post/${enc(nx.id)}" class="next"><small>Próximo →</small><b>${esc(nx.titulo)}</b></a>` : '<span></span>'}</nav>` : ''}
       </article><aside class="post-side">${side}</aside></div></div>`;
   }
@@ -699,8 +713,8 @@
   function top10Page() {
     setMeta('Meu Top 10', 'Os dez jogos que mais marcaram.');
     const l = J().filter(j => j.top10).sort((a, b) => a.top10 - b.top10).slice(0, 10);
-    const pod = (j, n) => `<a class="pod p${n}" href="${lnk(j)}">${pic(j.capa || j.screenshots[0], j.titulo, 'podimg')}<span class="pnum">${j.top10}</span>
-      <div class="pinfo">${n === 1 ? `<span class="pcrown">${ic('crown')}Número 1</span>` : ''}<h3>${esc(j.titulo)}</h3><div class="pmeta">${j.generos.length ? `<span>${esc(j.generos.slice(0, 2).join(' / '))}</span>` : ''}${j.notas.final != null ? `<b class="pscore">${nota(j.notas.final)}<small>/10</small></b>` : ''}</div></div></a>`;
+    const pod = (j, n) => `${tagOpen(j, 'pod p' + n)}${pic(j.capa || j.screenshots[0], j.titulo, 'podimg')}<span class="pnum">${j.top10}</span>
+      <div class="pinfo">${n === 1 ? `<span class="pcrown">${ic('crown')}Número 1</span>` : ''}<h3>${esc(j.titulo)}</h3><div class="pmeta">${j.generos.length ? `<span>${esc(j.generos.slice(0, 2).join(' / '))}</span>` : ''}${j.notas.final != null ? `<b class="pscore">${nota(j.notas.final)}<small>/10</small></b>` : ''}</div></div>${tagClose(j)}`;
     app.innerHTML = `<div class="wrap page top10">
       <nav class="crumbs"><a href="#/">Início</a>${ic('chr')}<span>Top 10</span></nav>
       <div class="t10-h"><span class="t10-ic">${ic('trophy')}</span><div><h1>Meu Top 10</h1><p class="pdesc">Os jogos que mais marcaram, do mais especial para baixo.</p></div></div>
