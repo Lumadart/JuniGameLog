@@ -515,7 +515,7 @@
         <div class="hnavs"><button class="hnav" type="button" data-d="-1" aria-label="Anterior">${ic('arr')}</button><button class="hnav" type="button" data-d="1" aria-label="Próximo">${ic('arr')}</button></div></div>` : ''}</section>`;
 
     let html = heroHtml + liveStripHtml() + `<div class="wrap">`;
-    if (H.finalizados !== false && fin.length) html += `<section class="sec sec-slim"><div class="sec-h"><span class="ico">${ic('gamepad')}</span><h2>Jogos que passaram pelo controle</h2><span class="sec-n">${fin.length} ${fin.length === 1 ? 'jogo' : 'jogos'}</span><a class="btn line" href="#/listas/finalizados?v=grid">Ver todos</a></div></section>`;
+    if (H.finalizados !== false && fin.length) html += sec('Jogos que passaram pelo controle', 'gamepad', '#/listas/finalizados?v=grid', rail(fin));
     if (H.ultimas !== false && reviews.length) html += sec('Últimas resenhas', 'pen', '#/resenhas', `<div class="rgrid">${reviews.slice(0, 4).map(rcard).join('')}</div>`, 'Ver todas as resenhas');
     if (H.posts !== false && POSTS().length) html += sec('Do blog', 'pen', '#/blog', `<div class="pgrid">${POSTS().slice(0, 3).map(p => pcard(p)).join('')}</div>`, 'Ver todos os posts');
     if (H.generos !== false && gens.length) html += sec('Navegue por gênero', 'gamepad', '#/generos', `<div class="gtiles">${gens.map(([g, n]) => gtile(g, n)).join('')}</div>`);
@@ -692,6 +692,7 @@
     const nx = ps[i - 1], pv = ps[i + 1];
     const rec = ps.filter(x => x.id !== p.id).slice(0, 5);
     const allTags = [...new Set(ps.flatMap(x => x.tags))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const postUrl = location.href.split('#')[0] + '#/post/' + enc(p.id);
     const side = [
       rec.length ? sbox('Matérias recentes', '<div class="shl">' + rec.map(x => `<a href="#/post/${enc(x.id)}">${pic(x.capa, x.titulo, 'simg')}<b>${esc(x.titulo)}<small class="sdt">${x.data ? esc(fdata(x.data)) : ''}</small></b></a>`).join('') + '</div>') : '',
       allTags.length ? sbox('Tags', '<div class="tagbar tcloud">' + allTags.map(t => `<a href="#/blog?tag=${enc(t)}" class="${p.tags.includes(t) ? 'on' : ''}">${esc(t)}</a>`).join('') + '</div>') : '',
@@ -704,9 +705,14 @@
         <div class="pfoot">${p.data ? `<span>${ic('cal')}${esc(fdata(p.data))}</span>` : ''}<span>${ic('clock')}${readMin(p)} min de leitura</span></div></header>
       ${p.capa ? `<figure class="post-cover"><img src="${esc(p.capa)}" alt="" referrerpolicy="no-referrer"></figure>` : ''}
       <div class="prose">${mdHtml(p.texto)}</div>
-      ${p.tags.length ? `<footer class="post-tags">${tagLine(p.tags, true)}</footer>` : ''}
+      <footer class="post-tags">${tagLine(p.tags, true)}<div class="post-share"><div class="share">
+        <a href="https://twitter.com/intent/tweet?text=${enc(p.titulo + ' · ' + CFG.SITE_NAME)}&url=${enc(postUrl)}" target="_blank" rel="noopener" aria-label="Compartilhar no X" data-tip="X">${ic('x')}</a>
+        <a href="https://wa.me/?text=${enc(p.titulo + ' ' + postUrl)}" target="_blank" rel="noopener" aria-label="Compartilhar no WhatsApp" data-tip="WhatsApp">${ic('wa')}</a>
+        <button type="button" id="copyPost" aria-label="Copiar link" data-tip="Copiar link">${ic('link')}</button></div></div></footer>
       ${(nx || pv) ? `<nav class="post-nav">${pv ? `<a href="#/post/${enc(pv.id)}" class="prev"><small>← Anterior</small><b>${esc(pv.titulo)}</b></a>` : '<span></span>'}${nx ? `<a href="#/post/${enc(nx.id)}" class="next"><small>Próximo →</small><b>${esc(nx.titulo)}</b></a>` : '<span></span>'}</nav>` : ''}
       </article><aside class="post-side">${side}</aside></div></div>`;
+    const cp = $('#copyPost');
+    cp.addEventListener('click', () => copyText(postUrl).then(() => { toast('Link copiado!'); cp.classList.add('ok'); cp.innerHTML = ic('tick'); setTimeout(() => { cp.classList.remove('ok'); cp.innerHTML = ic('link'); }, 1600); }));
   }
 
   /* ================= Top 10 ================= */
@@ -815,8 +821,9 @@
   const closeLB = () => $('#lb').classList.add('hide');
   const stepLB = d => { lbI = (lbI + d + lbList.length) % lbList.length; showLB(); };
   function copyText(t) {
-    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
-    return new Promise(res => { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) {} a.remove(); res(); });
+    const fallback = () => new Promise(res => { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) {} a.remove(); res(); });
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).catch(fallback);
+    return fallback();
   }
 
   /* ================= efeitos e microinterações ================= */
