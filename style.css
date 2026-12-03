@@ -1,7 +1,7 @@
 :root{
   --bg:#0a0a0e; --panel:#111116; --panel2:#17171e; --line:#25252f; --txt:#f2f3f7; --mut:#8c8fa3; --input:#0b0b10;
   --acc:#b4f03b; --acc2:#8b6cff; --on-acc:#0a0a0e; --on-acc2:#ffffff;
-  --r:4px; --display:'Barlow Condensed','Arial Narrow',sans-serif; --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --r:4px; --display:'Barlow Condensed','Arial Narrow',sans-serif; --font:'Nunito','Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   --ease:cubic-bezier(.2,.7,.2,1); --spring:cubic-bezier(.3,1.5,.5,1);
 }
 *{box-sizing:border-box;margin:0}
