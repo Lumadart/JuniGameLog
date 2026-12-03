@@ -804,3 +804,17 @@ body.has-bg:after{background:rgba(10,10,14,var(--bgdim,.6))}
 .emb-src{font:600 11px var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
 .emb-link figcaption{display:none}
 .emb .twitter-tweet{margin:0 auto!important}
+
+/* Listas na lateral */
+.slists{display:flex;flex-direction:column;gap:2px}
+.slists a{display:flex;align-items:center;gap:12px;padding:9px 8px;border-radius:3px;font:700 14px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--txt);transition:background .2s,translate .3s var(--ease),color .2s}
+.slists a svg{width:20px;height:20px;color:var(--acc);flex:none}
+.slists a span{flex:1}
+.slists a em{font-style:normal;font:700 12px var(--font);color:var(--mut)}
+.slists a:hover{background:var(--panel2);translate:3px 0}
+.slists a.on{background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc)}
+.slists a.on em{color:var(--acc)}
+.gsel{width:100%;margin-top:10px;background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:10px 32px 10px 12px;color:var(--txt);appearance:none;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238c8fa3' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+.gsel:focus{border-color:var(--acc);outline:none}
+.filters .lsel{display:none}
+@media (max-width:1100px){.filters .lsel{display:block}.pside .slists{display:none}.pside .sbox:has(.slists){display:none}}

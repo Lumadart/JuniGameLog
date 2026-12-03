@@ -428,7 +428,11 @@
   const sbox = (t, body, cls) => `<div class="sbox ${cls || ''}"><h3>${esc(t)}</h3>${body}</div>`;
   function sideGens(cur) {
     const gs = genreStats(); if (!gs.length) return '';
-    return sbox('Navegação por gênero', '<div class="sgens">' + gs.map(([g, n]) => `<a href="#/genero/${enc(g)}" class="${g === cur ? 'on' : ''}">${gIcon(g)}<span><b>${esc(g)}</b><small>${n} ${n === 1 ? 'resenha' : 'resenhas'}</small></span></a>`).join('') + '</div>');
+    const MAX = 8, many = gs.length > MAX;
+    let show = many ? gs.slice(0, MAX) : gs;
+    if (many && cur && !show.some(x => x[0] === cur)) { const c = gs.find(x => x[0] === cur); if (c) show = show.slice(0, MAX - 1).concat([c]); }
+    const sel = many ? `<select class="gsel" id="gsel" aria-label="Todos os gêneros"><option value="">Todos os gêneros (${gs.length})</option>${[...gs].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR')).map(([g]) => `<option value="${esc(g)}"${g === cur ? ' selected' : ''}>${esc(g)}</option>`).join('')}</select>` : '';
+    return sbox('Navegação por gênero', '<div class="sgens">' + show.map(([g, n]) => `<a href="#/genero/${enc(g)}" class="${g === cur ? 'on' : ''}">${gIcon(g)}<span><b>${esc(g)}</b><small>${n} ${n === 1 ? 'resenha' : 'resenhas'}</small></span></a>`).join('') + '</div>' + sel);
   }
   function sideHot() {
     const l = J().filter(hasScore).sort(SORT.nota).slice(0, 4); if (!l.length) return '';
@@ -647,15 +651,14 @@
           ${simple ? `<select id="fo" aria-label="Ordenar">${opt2(SORT_LABELS, f.sort)}</select>` : ''}
           <div class="vt" role="group" aria-label="Visualização"><button type="button" data-v="list" data-tip="Lista" aria-label="Lista">${ic('menu')}</button><button type="button" data-v="grid" data-tip="Grade" aria-label="Grade">${ic('grid')}</button></div>
           <button type="button" class="fclear" id="fclear" data-tip="Limpar filtros" aria-label="Limpar filtros">${ic('xc')}<span>Limpar</span></button>
-          ${simple ? '' : `<span class="fbreak"></span>
+          ${simple ? '' : `
           ${o.status ? `<select id="fs" aria-label="Status">${opt(STATUS_PLAYED, f.status, 'Status')}</select>` : ''}
-          ${fixedGen ? '' : `<select id="fg" aria-label="Gênero">${opt(gens, f.gen, 'Gênero')}</select>`}
-          <select id="fn" aria-label="Nota mínima">${opt2(NOTAMIN, f.nota)}</select>
-          <select id="fd" aria-label="Tempo de jogo">${opt2(DUR, f.dur)}</select>
+          ${o.listSel ? `<select id="fl" class="lsel" aria-label="Lista">${o.listSel}</select>` : ''}
           <select id="fo" aria-label="Ordenar">${opt2(SORT_LABELS, f.sort)}</select>`}
         </div>
         <div id="results"></div><div class="pager" id="pager"></div></div>
       ${simple ? '' : `<aside class="pside">
+        ${o.sideTop || ''}
         ${sideGens(fixedGen)}
         ${platList.length ? sbox('Plataformas', '<div class="splat">' + platList.map(([p, n]) => `<button type="button" data-plat="${esc(p)}">${platIco(p)}<span>${esc(p)}</span><em>${n}</em></button>`).join('') + '</div>') : ''}
         ${sideHot()}
@@ -687,10 +690,12 @@
     }
     let t;
     $('#fq').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { f.q = e.target.value; f.page = 1; update(); }, 180); });
-    [['fs', 'status'], ['fg', 'gen'], ['fn', 'nota'], ['fd', 'dur'], ['fo', 'sort']].forEach(([id, k]) => { const el = $('#' + id); if (el) el.addEventListener('change', e => { f[k] = e.target.value; f.page = 1; update(); }); });
+    [['fs', 'status'], ['fo', 'sort']].forEach(([id, k]) => { const el = $('#' + id); if (el) el.addEventListener('change', e => { f[k] = e.target.value; f.page = 1; update(); }); });
     $('.vt', app).addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; VIEW = b.dataset.v; try { localStorage.setItem('junigami:view', VIEW); } catch (x) {} update(); });
     $('.splat', app) && $('.splat', app).addEventListener('click', e => { const b = e.target.closest('[data-plat]'); if (!b) return; f.plat = f.plat === b.dataset.plat ? '' : b.dataset.plat; f.page = 1; update(); });
-    $('#fclear').addEventListener('click', () => { f.status = f.plat = f.nota = f.dur = f.q = ''; f.sort = 'recentes'; if (!fixedGen) f.gen = ''; f.page = 1; $('#fq').value = ''; ['fs', 'fg', 'fn', 'fd'].forEach(id => { const el = $('#' + id); if (el) el.value = ''; }); $('#fo').value = 'recentes'; update(); });
+    $('#fclear').addEventListener('click', () => { f.status = f.plat = f.nota = f.dur = f.q = ''; f.sort = 'recentes'; if (!fixedGen) f.gen = ''; f.page = 1; $('#fq').value = ''; ['fs'].forEach(id => { const el = $('#' + id); if (el) el.value = ''; }); $('#fo').value = 'recentes'; update(); });
+    const gsel = $('#gsel'); if (gsel) gsel.addEventListener('change', e => { if (e.target.value) location.hash = '#/genero/' + enc(e.target.value); });
+    const lsel = $('#fl'); if (lsel) lsel.addEventListener('change', e => { location.hash = '#/listas/' + e.target.value; });
     $('#pager').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (b && !b.disabled) { f.page = +b.dataset.page; update(true); } });
     update();
   }
@@ -728,9 +733,9 @@
     setMeta('Listas', 'Jogando agora, quero jogar, finalizados e mais.');
     const sets = LISTAS.map(([k, l, i, fl, so]) => ({ k, l, i, items: J().filter(fl).sort(so) }));
     const cur = sets.find(s => s.k === key) || sets.find(s => s.items.length) || sets[0];
-    const nTop = J().filter(j => j.top10).length;
-    const tabs = `<div class="tabs"><a href="#/top10">${ic('trophy')}Top 10<em>${nTop}</em></a>${sets.map(s => `<a href="#/listas/${s.k}" class="${s.k === cur.k ? 'on' : ''}">${ic(s.i)}${s.l}<em>${s.items.length}</em></a>`).join('')}</div>`;
-    browse({ q: q || new URLSearchParams(), title: 'Listas', desc: cur.l, basePath: '#/listas/' + cur.k, items: cur.items, tabs,
+    const sideTop = sbox('Listas', '<div class="slists">' + sets.map(x => `<a href="#/listas/${x.k}" class="${x.k === cur.k ? 'on' : ''}">${ic(x.i)}<span>${x.l}</span><em>${x.items.length}</em></a>`).join('') + '</div>');
+    const listSel = sets.map(x => `<option value="${x.k}"${x.k === cur.k ? ' selected' : ''}>${x.l} (${x.items.length})</option>`).join('');
+    browse({ q: q || new URLSearchParams(), title: 'Listas', desc: cur.l, basePath: '#/listas/' + cur.k, items: cur.items, sideTop, listSel,
       vazio: 'Lista vazia', vazioDesc: 'Ainda não há jogos nesta lista.', crumbs: `<a href="#/">Início</a>${ic('chr')}<span>Listas</span>` });
   }
 
@@ -753,6 +758,8 @@
       ${tags.length ? `<div class="tagbar"><a href="#/blog" class="${tag ? '' : 'on'}">Todos</a>${tags.map(t => `<a href="${href(t, 1)}" class="${t === tag ? 'on' : ''}">${esc(t)}</a>`).join('')}</div>` : ''}
       ${items.length ? `<div class="pgrid">${items.map((p, i) => pcard(p, pg === 1 && i === 0 && !tag && items.length > 1)).join('')}</div>` : empty('Nenhum post', 'Ainda não há posts por aqui.')}
       <div class="pager" id="pager">${pagerHtml(pg, pages)}</div></div>`;
+    const gsel = $('#gsel'); if (gsel) gsel.addEventListener('change', e => { if (e.target.value) location.hash = '#/genero/' + enc(e.target.value); });
+    const lsel = $('#fl'); if (lsel) lsel.addEventListener('change', e => { location.hash = '#/listas/' + e.target.value; });
     $('#pager').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (b && !b.disabled) { location.hash = href(tag, +b.dataset.page); } });
   }
   function postPage(id) {
