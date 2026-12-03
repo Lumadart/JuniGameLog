@@ -200,15 +200,14 @@ html.no-fx .bar{width:var(--w);transition:none}
 
 /* ===================== CARDS DE RESENHA ===================== */
 .rgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.rcard{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel2);transition:translate .4s var(--ease),border-color .25s,box-shadow .4s}
-.rcard:hover{scale:1.04;border-color:var(--acc);box-shadow:0 20px 44px rgba(0,0,0,.55)}
-.rcard:hover .pic img,.rcard:hover .pic .ph{scale:1.08}
+.rcard{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--panel2);transition:scale .35s var(--ease),border-color .25s,box-shadow .35s}
+.rcard:hover{scale:1.015;border-color:var(--acc);box-shadow:0 12px 36px rgba(0,0,0,.4)}
+.rcard:hover .pic img,.rcard:hover .pic .ph{scale:1.06}
 .rc-img{position:relative;overflow:hidden}
 .rc-img .pic{aspect-ratio:16/10}
 .rc-img h3{position:absolute;left:0;right:0;bottom:0;padding:30px 12px 10px;font:700 22px/1.1 var(--display);background:linear-gradient(transparent,rgba(5,5,8,.95));transition:padding .35s var(--ease),color .2s}
-.rcard:hover .rc-img h3{padding-bottom:14px;color:var(--acc)}
+.rcard:hover .rc-img h3{color:var(--acc)}
 .sbadge{position:absolute;top:0;right:0;z-index:2;padding:0 10px;height:36px;display:grid;place-items:center;font:800 24px var(--display);background:var(--acc);color:var(--on-acc);transition:scale .4s var(--spring);transform-origin:top right}
-.rcard:hover .sbadge{scale:1.18}
 .rc-body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;flex:1}
 .rc-meta{display:flex;justify-content:space-between;gap:8px;font:600 11px var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
 .rc-meta span{display:flex;align-items:center;gap:5px}
@@ -642,9 +641,9 @@ body.has-bg:after{background:rgba(10,10,14,var(--bgdim,.6))}
 
 /* ===================== BLOG ===================== */
 .tagbar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 22px}
-.tagbar a{padding:7px 14px;border:1px solid var(--line);border-radius:99px;font:600 12.5px var(--font);letter-spacing:.04em;color:var(--mut);transition:color .2s,border-color .2s,background .2s}
-.tagbar a:hover{color:var(--txt);border-color:var(--acc)}
-.tagbar a.on{color:var(--on-acc,#0a0a0e);background:var(--acc);border-color:var(--acc)}
+.tagbar a{display:inline-block;padding:6px 12px;border:1px solid var(--line);border-radius:var(--r);background:transparent;font:700 12.5px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--mut);transition:color .2s,border-color .2s}
+.tagbar a:hover{color:var(--acc);border-color:var(--acc)}
+.tagbar a.on{color:var(--acc);border-color:var(--acc)}
 .pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
 .pcard{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);overflow:hidden;transition:scale .35s var(--ease),border-color .25s,box-shadow .35s}
 .pcard:hover{scale:1.015;border-color:var(--acc);box-shadow:0 12px 36px rgba(0,0,0,.4)}
@@ -769,10 +768,6 @@ body.has-bg:after{background:rgba(10,10,14,var(--bgdim,.6))}
 
 /* jogos sem resenha: cartões sem link */
 .gcard.nolink,.row.nolink{cursor:default}
-.gcard.nolink:hover{scale:1;border-color:var(--line);box-shadow:none}
-.gcard.nolink:hover:before{translate:-130% 0;transition:none}
-.gcard.nolink:hover .pic img,.gcard.nolink:hover .pic .ph{scale:1}
-.gcard.nolink:hover .gc-foot b{color:inherit}
 .row.nolink:hover{scale:1;translate:0 0;border-color:var(--line);box-shadow:none}
 .gc-t{display:flex;flex-direction:column;gap:2px;min-width:0}
 .gc-info{font:500 11.5px var(--font);color:var(--mut)}

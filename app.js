@@ -518,7 +518,6 @@
       <button class="burger" id="burger" aria-label="Menu">${ic('menu')}</button>
       <nav class="nav" id="nav">${NAV().map(([k, h, l]) => `<a href="${h}" data-nav="${k}">${l}</a>`).join('')}</nav>
       <div class="top-r">
-        ${soc.length ? `<div class="social">${soc.map(socA).join('')}</div>` : ''}
         <form class="search" id="sform" role="search">${ic('search')}<input id="sq" type="search" placeholder="Buscar jogos..." aria-label="Buscar jogos"></form>
       </div></div>`;
     $('#sform').addEventListener('submit', e => { e.preventDefault(); const v = $('#sq').value.trim(); document.body.classList.remove('menu'); location.hash = '#/resenhas' + (v ? '?q=' + enc(v) : ''); });
@@ -551,21 +550,30 @@
     const top10 = all.filter(j => j.top10).sort((a, b) => a.top10 - b.top10).slice(0, 10);
     const gens = genreStats().slice(0, 7);
 
-    /* banner rotativo: o jogo em destaque + as resenhas mais recentes */
-    const hs = [feat];
-    [...reviews, ...played].forEach(j => { if (hs.length < CFG.HERO.qtd && !hs.includes(j)) hs.push(j); });
-    const hslide = (j, i) => {
-      const capaU = safeUrl(j.capa), bg = capaU || j.screenshots[0];
+    /* banner rotativo: só resenhas e posts do blog (o destaque primeiro, depois os mais recentes) */
+    const tms = x => { const t = new Date(x && x.data).getTime(); return isNaN(t) ? 0 : t; };
+    const cand = [...reviews.map(j => ({ k: 'j', j, t: tms(j) })), ...POSTS().map(p => ({ k: 'p', p, t: tms(p) }))].sort((x, y) => y.t - x.t);
+    const fr = reviews.find(j => j.destaque), hs = [];
+    if (fr) hs.push(cand.find(c => c.j === fr));
+    cand.forEach(c => { if (hs.length < CFG.HERO.qtd && !hs.includes(c)) hs.push(c); });
+    if (!hs.length) hs.push({ k: 'j', j: feat });
+    const hslide = (c, i) => {
+      const isP = c.k === 'p', j = c.j, p = c.p;
+      const capaU = safeUrl(isP ? p.capa : j.capa), bg = capaU || (!isP && j.screenshots[0]);
+      const href = isP ? '#/post/' + enc(p.id) : (hasReview(j) ? lnk(j) : '');
+      const titulo = isP ? p.titulo : j.titulo, sub = !isP && j.subtitulo, txt = isP ? (p.resumo || '') : exc({ sinopse: j.sinopse }, 200);
+      const tag = isP ? 'Do blog' : (j.destaque ? 'Resenha em destaque' : 'Resenha recente');
       return `<article class="hslide${i ? '' : ' on'}"${i ? ' aria-hidden="true"' : ''}>${bg ? `<img class="hero-bg${capaU ? ' soft' : ''}" src="${esc(bg)}" alt="" referrerpolicy="no-referrer"${i ? '' : ' fetchpriority="high"'} decoding="async">` : ''}<div class="hero-fade"></div>
         <div class="wrap jwrap"><div class="jinfo hinfo">
-          <span class="tag-feat" style="--k:0">${j.destaque ? 'Resenha em destaque' : hasReview(j) ? 'Resenha recente' : 'Em destaque'}</span>
-          <h1 style="--k:1">${hasReview(j) ? `<a href="${lnk(j)}">${esc(j.titulo)}</a>` : esc(j.titulo)}</h1>${j.subtitulo ? `<div class="sub" style="--k:2">${esc(j.subtitulo)}</div>` : ''}
-          <p style="--k:3">${esc(exc({ sinopse: j.sinopse }, 200))}</p>
-          <div class="hact" style="--k:4">${hasReview(j) ? `<a class="btn primary" href="${lnk(j)}">Ler resenha completa ${ic('arr')}</a>` : ''}</div>
+          <span class="tag-feat" style="--k:0">${tag}</span>
+          <h1 style="--k:1">${href ? `<a href="${href}">${esc(titulo)}</a>` : esc(titulo)}</h1>${sub ? `<div class="sub" style="--k:2">${esc(j.subtitulo)}</div>` : ''}
+          <p style="--k:3">${esc(txt)}</p>
+          <div class="hact" style="--k:4">${href ? `<a class="btn primary" href="${href}">${isP ? 'Ler matéria' : 'Ler resenha completa'} ${ic('arr')}</a>` : ''}</div>
         </div></div></article>`;
     };
+    const ht = c => c.k === 'p' ? c.p.titulo : c.j.titulo;
     const heroHtml = `<section class="jhero hhero" aria-roledescription="carousel" aria-label="Destaques" tabindex="-1"><div class="hslides">${hs.map(hslide).join('')}</div>
-      ${hs.length > 1 ? `<div class="wrap hctl"><div class="hdots">${hs.map((j, i) => `<button class="hdot${i ? '' : ' on'}" type="button" data-i="${i}" aria-label="${esc(j.titulo)}"><i></i><span>${esc(j.titulo)}</span></button>`).join('')}</div>
+      ${hs.length > 1 ? `<div class="wrap hctl"><div class="hdots">${hs.map((c, i) => `<button class="hdot${i ? '' : ' on'}" type="button" data-i="${i}" aria-label="${esc(ht(c))}"><i></i><span>${esc(ht(c))}</span></button>`).join('')}</div>
         <div class="hnavs"><button class="hnav" type="button" data-d="-1" aria-label="Anterior">${ic('arr')}</button><button class="hnav" type="button" data-d="1" aria-label="Próximo">${ic('arr')}</button></div></div>` : ''}</section>`;
 
     let html = heroHtml + liveStripHtml() + `<div class="wrap">`;
@@ -758,7 +766,7 @@
     const postUrl = location.href.split('#')[0] + '#/post/' + enc(p.id);
     const side = [
       rec.length ? sbox('Matérias recentes', '<div class="shl">' + rec.map(x => `<a href="#/post/${enc(x.id)}">${pic(x.capa, x.titulo, 'simg')}<b>${esc(x.titulo)}<small class="sdt">${x.data ? esc(fdata(x.data)) : ''}</small></b></a>`).join('') + '</div>') : '',
-      allTags.length ? sbox('Tags', '<div class="tagbar tcloud">' + allTags.map(t => `<a href="#/blog?tag=${enc(t)}" class="${p.tags.includes(t) ? 'on' : ''}">${esc(t)}</a>`).join('') + '</div>') : '',
+      allTags.length ? sbox('Tags', '<div class="tagbar tcloud">' + allTags.map(t => `<a href="#/blog?tag=${enc(t)}">${esc(t)}</a>`).join('') + '</div>') : '',
       jogo && hasReview(jogo) ? sbox('Jogo relacionado', '<div class="shl">' + `<a href="${lnk(jogo)}">${pic(jogo.capa || jogo.screenshots[0], jogo.titulo, 'simg')}<b>${esc(jogo.titulo)}</b>${hasScore(jogo) ? `<span>${nota(jogo.notas.final)}<small>/10</small></span>` : ''}</a></div>`) : '',
       sbox('Navegue pelo site', '<div class="slinks">' + NAV().filter(([k]) => k !== 'inicio').map(([k, h, l]) => `<a href="${h}">${l}${ic('chr')}</a>`).join('') + '</div>')
     ].join('');
