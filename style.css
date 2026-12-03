@@ -503,7 +503,7 @@ html.no-fx .bar{width:var(--w);transition:none}
 .hdot i{position:absolute;left:0;bottom:0;height:3px;border-radius:2px;width:0;background:var(--acc);z-index:1;box-shadow:0 0 12px color-mix(in srgb,var(--acc) 70%,transparent)}
 .hdot.on i{animation:hprog var(--hdur,7s) linear forwards}
 @keyframes hprog{to{width:100%}}
-.hhero:hover .hdot.on i,.hhero:focus-within .hdot.on i,.hhero.hold .hdot.on i{animation-play-state:paused}
+.hhero.hold .hdot.on i{animation-play-state:paused}
 .hhero.manual .hdot.on i{animation:none;width:100%}
 .hnavs{display:flex;gap:8px;flex:none}
 .hnav{width:40px;height:40px;display:grid;place-items:center;border-radius:var(--r);background:rgba(255,255,255,.1);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.18);color:#fff;transition:background .2s,color .2s,border-color .2s,scale .3s var(--spring)}
@@ -783,3 +783,29 @@ body.has-bg:after{background:rgba(10,10,14,var(--bgdim,.6))}
 .row.nolink:hover{background:var(--panel)}
 .row.nolink:hover .pic img,.row.nolink:hover .pic .ph{scale:1}
 .pod.nolink{cursor:default}
+
+/* ---- vídeos e posts incorporados ---- */
+.emb{clear:both;margin:1.8em 0;text-indent:0}
+.emb iframe{display:block;width:100%;border:0;border-radius:var(--r);background:#000}
+.emb-16x9{position:relative;aspect-ratio:16/9;background:#000;border-radius:var(--r);overflow:hidden}
+.emb-16x9 iframe{position:absolute;inset:0;width:100%;height:100%;border-radius:0}
+.emb-sp iframe{border-radius:12px;background:transparent}
+.emb-box{position:relative;display:grid;place-items:center;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;cursor:pointer;text-decoration:none;color:var(--txt)}
+.emb-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;cursor:pointer;transition:transform .5s var(--ease),filter .3s}
+.emb-box:hover img{transform:scale(1.04);filter:brightness(1.1)}
+.emb-play{position:relative;z-index:1;width:64px;height:64px;display:grid;place-items:center;border-radius:50%;background:rgba(0,0,0,.62);border:2px solid rgba(255,255,255,.85);color:#fff;transition:background .2s,color .2s,border-color .2s,transform .3s var(--spring)}
+.emb-play svg{width:26px;height:26px;fill:currentColor;margin-left:3px}
+.emb-box:hover .emb-play,.emb-box:focus-visible .emb-play{background:var(--acc);color:var(--on-acc);border-color:var(--acc);transform:scale(1.08)}
+.emb-box:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.emb-box.tw{background:linear-gradient(135deg,#2b1a55,#0e0e14);gap:14px;align-content:center}
+.emb-box.tw .emb-lab{position:absolute;left:0;right:0;bottom:16px;text-align:center;font:700 15px var(--display);letter-spacing:.1em;text-transform:uppercase}
+.emb-box.x,.emb-box.lk{aspect-ratio:auto;padding:22px 24px;justify-items:start;gap:4px;background:var(--panel)}
+.emb-box.x:hover,.emb-box.lk:hover{border-color:var(--acc)}
+.emb-lab{font:700 17px var(--display);letter-spacing:.06em;text-transform:uppercase}
+.emb-sub{font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+.emb figcaption{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px;text-align:left}
+.emb figcaption a{color:var(--mut);text-decoration:underline;text-underline-offset:3px;transition:color .2s}
+.emb figcaption a:hover{color:var(--acc)}
+.emb-src{font:600 11px var(--font);letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.emb-link figcaption{display:none}
+.emb .twitter-tweet{margin:0 auto!important}

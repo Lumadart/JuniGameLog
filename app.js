@@ -315,6 +315,59 @@
   }
   const chip = s => s ? `<span class="schip" style="--c:${STATUS_COLORS[s] || '#888'}">${esc(s)}</span>` : '';
   /* Markdown simples e seguro (usado no site e na prévia do formulário) */
+  /* ---- incorporar vídeos/posts: só sites conhecidos, sempre com IDs validados ---- */
+  function embedHtml(url) {
+    const E = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    let x; try { x = new URL(url); } catch (e) { return ''; }
+    if (!/^https?:$/.test(x.protocol)) return '';
+    const h = x.hostname.toLowerCase().replace(/^(www|m|mobile|music|open|store|clips|player)\./, ''), p = x.pathname, q = x.searchParams; let m;
+    const PLAY = '<span class="emb-play"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="7 4 20 12 7 20"/></svg></span>';
+    const cap = (nome, href, label) => '<figcaption><span class="emb-src">' + nome + '</span><a href="' + E(href) + '" target="_blank" rel="noopener noreferrer">' + label + '</a></figcaption>';
+    const wrap = (cls, inner, nome, href, label) => '<figure class="emb ' + cls + '">' + inner + cap(nome, href, label) + '</figure>';
+    /* YouTube */
+    let id = '';
+    if (h === 'youtu.be') id = p.slice(1).split('/')[0];
+    else if (h === 'youtube.com' || h === 'youtube-nocookie.com') { if (p === '/watch') id = q.get('v') || ''; else if ((m = /^\/(shorts|live|embed|v)\/([\w-]+)/.exec(p))) id = m[2]; }
+    if (id) {
+      if (!/^[\w-]{11}$/.test(id)) return '';
+      const ts = q.get('t') || q.get('start') || '0'; let t = 0;
+      if (/^\d+$/.test(ts)) t = +ts; else if ((m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(ts))) t = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+      return wrap('emb-yt', '<div class="emb-box" data-load="yt" data-id="' + id + '" data-t="' + t + '" role="button" tabindex="0" aria-label="Reproduzir vídeo"><img src="https://i.ytimg.com/vi/' + id + '/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">' + PLAY + '</div>', 'YouTube', 'https://www.youtube.com/watch?v=' + id, 'Abrir no YouTube');
+    }
+    /* Twitch */
+    if (h === 'twitch.tv' || h === 'twitch.tv') {
+      let k = '', v = '';
+      if ((m = /^\/videos\/(\d+)/.exec(p))) { k = 'video'; v = m[1]; }
+      else if ((m = /^\/[\w]{3,25}\/clip\/([\w-]+)/.exec(p))) { k = 'clip'; v = m[1]; }
+      else if ((m = /^\/([A-Za-z0-9_]{3,25})\/?$/.exec(p))) { k = 'channel'; v = m[1]; }
+      if (k) return wrap('emb-tw', '<div class="emb-box tw" data-load="tw" data-k="' + k + '" data-id="' + E(v) + '" role="button" tabindex="0" aria-label="Carregar player da Twitch">' + PLAY + '<b class="emb-lab">' + (k === 'video' ? 'Vídeo da Twitch' : k === 'clip' ? 'Clipe da Twitch' : 'Canal ' + E(v) + ' na Twitch') + '</b></div>', 'Twitch', 'https://www.twitch.tv' + (k === 'video' ? '/videos/' + v : k === 'channel' ? '/' + v : p), 'Abrir na Twitch');
+    }
+    if (x.hostname.toLowerCase() === 'clips.twitch.tv' && (m = /^\/([\w-]+)/.exec(p))) return wrap('emb-tw', '<div class="emb-box tw" data-load="tw" data-k="clip" data-id="' + E(m[1]) + '" role="button" tabindex="0" aria-label="Carregar clipe">' + PLAY + '<b class="emb-lab">Clipe da Twitch</b></div>', 'Twitch', 'https://clips.twitch.tv/' + m[1], 'Abrir na Twitch');
+    /* Spotify */
+    if (x.hostname.toLowerCase() === 'open.spotify.com' && (m = /^\/(?:intl-[\w-]+\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]{22})/.exec(p))) {
+      const alto = /album|playlist|artist/.test(m[1]) ? 352 : 152;
+      return wrap('emb-sp', '<iframe src="https://open.spotify.com/embed/' + m[1] + '/' + m[2] + '" height="' + alto + '" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" title="Spotify"></iframe>', 'Spotify', 'https://open.spotify.com/' + m[1] + '/' + m[2], 'Abrir no Spotify');
+    }
+    /* SoundCloud */
+    if (h === 'soundcloud.com' && /^\/[\w-]+\/[\w-]+/.test(p)) {
+      const alto = /\/sets\//.test(p) ? 300 : 166;
+      return wrap('emb-sc', '<iframe src="https://w.soundcloud.com/player/?url=' + encodeURIComponent('https://soundcloud.com' + p) + '&color=%23b4f03b&visual=false&show_comments=false" height="' + alto + '" allow="autoplay" loading="lazy" title="SoundCloud"></iframe>', 'SoundCloud', 'https://soundcloud.com' + p, 'Abrir no SoundCloud');
+    }
+    /* Vimeo */
+    if (h === 'vimeo.com' && (m = /^\/(\d{5,12})/.exec(p))) return wrap('emb-vm', '<div class="emb-16x9"><iframe src="https://player.vimeo.com/video/' + m[1] + '?dnt=1" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen loading="lazy" title="Vimeo"></iframe></div>', 'Vimeo', 'https://vimeo.com/' + m[1], 'Abrir no Vimeo');
+    /* Steam (cartão do jogo) */
+    if (x.hostname.toLowerCase() === 'store.steampowered.com' && (m = /^\/app\/(\d{1,9})/.exec(p))) return wrap('emb-st', '<iframe src="https://store.steampowered.com/widget/' + m[1] + '/" height="190" loading="lazy" title="Steam"></iframe>', 'Steam', 'https://store.steampowered.com/app/' + m[1], 'Abrir na Steam');
+    /* X / Twitter */
+    if ((h === 'x.com' || h === 'twitter.com') && (m = /^\/(\w{1,20})\/status\/(\d{5,25})/.exec(p))) {
+      const u = 'https://twitter.com/' + m[1] + '/status/' + m[2];
+      return wrap('emb-x', '<div class="emb-box x" data-load="x" data-url="' + E(u) + '" role="button" tabindex="0" aria-label="Carregar post do X"><b class="emb-lab">Post de @' + E(m[1]) + ' no X</b><span class="emb-sub">Toque para carregar o post</span></div>', 'X', u, 'Abrir no X');
+    }
+    /* outros sites conhecidos: cartão com link (sem player) */
+    const OUT = { 'instagram.com': 'Instagram', 'tiktok.com': 'TikTok', 'bsky.app': 'Bluesky', 'reddit.com': 'Reddit', 'facebook.com': 'Facebook', 'kick.com': 'Kick' };
+    if (OUT[h]) return '<figure class="emb emb-link"><a class="emb-box lk" href="' + E(x.href) + '" target="_blank" rel="noopener noreferrer"><b class="emb-lab">Ver no ' + OUT[h] + '</b><span class="emb-sub">' + E(x.hostname.replace(/^www\./, '') + (p.length > 1 ? p.slice(0, 40) : '')) + '</span></a></figure>';
+    return '';
+  }
+
   function mdHtml(src) {
     const E = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const inl = s => E(s)
@@ -331,6 +384,7 @@
       const t = L[i].trim(); let m;
       if (!t) { flush(); i++; continue; }
       if (t === ':::galeria') { flush(); const gs = []; i++; while (i < L.length && L[i].trim() !== ':::') { const g = img(L[i]); if (g) gs.push(g); i++; } i++; if (gs.length) out.push('<div class="gal n' + Math.min(gs.length, 4) + '">' + gs.map(g => fig(g)).join('') + '</div>'); continue; }
+      if (/^https?:\/\/\S+$/.test(t)) { const eh = embedHtml(t); if (eh) { flush(); out.push(eh); i++; continue; } }
       const g = img(t); if (g) { flush(); out.push(fig(g, 'fig ' + g.mode)); i++; continue; }
       if ((m = /^(#{2,3})\s+(.+)$/.exec(t))) { flush(); out.push('<h' + m[1].length + '>' + inl(m[2]) + '</h' + m[1].length + '>'); i++; continue; }
       if (/^-{3,}$/.test(t)) { flush(); out.push('<hr>'); i++; continue; }
@@ -502,7 +556,7 @@
     [...reviews, ...played].forEach(j => { if (hs.length < CFG.HERO.qtd && !hs.includes(j)) hs.push(j); });
     const hslide = (j, i) => {
       const capaU = safeUrl(j.capa), bg = capaU || j.screenshots[0];
-      return `<article class="hslide${i ? '' : ' on'}"${i ? ' aria-hidden="true"' : ''}>${bg ? `<img class="hero-bg${capaU ? ' soft' : ''}" src="${esc(bg)}" alt="" referrerpolicy="no-referrer"${i ? ' loading="lazy"' : ''}>` : ''}<div class="hero-fade"></div>
+      return `<article class="hslide${i ? '' : ' on'}"${i ? ' aria-hidden="true"' : ''}>${bg ? `<img class="hero-bg${capaU ? ' soft' : ''}" src="${esc(bg)}" alt="" referrerpolicy="no-referrer"${i ? '' : ' fetchpriority="high"'} decoding="async">` : ''}<div class="hero-fade"></div>
         <div class="wrap jwrap"><div class="jinfo hinfo">
           <span class="tag-feat" style="--k:0">${j.destaque ? 'Resenha em destaque' : hasReview(j) ? 'Resenha recente' : 'Em destaque'}</span>
           <h1 style="--k:1">${hasReview(j) ? `<a href="${lnk(j)}">${esc(j.titulo)}</a>` : esc(j.titulo)}</h1>${j.subtitulo ? `<div class="sub" style="--k:2">${esc(j.subtitulo)}</div>` : ''}
@@ -531,8 +585,17 @@
     el.style.setProperty('--hdur', CFG.HERO.seg + 's');
     if (REDUCED) el.classList.add('manual');
     let cur = 0;
+    let busy = false;
     function go(i) {
       i = (i + n) % n;
+      /* só troca de slide quando a imagem do próximo já carregou (no máx. 2s), para não aparecer vazio */
+      const im = $('img.hero-bg', sl[i]);
+      if (im && !im.complete && !busy) {
+        busy = true; let done = false;
+        const fire = () => { if (done) return; done = true; busy = false; go(i); };
+        im.addEventListener('load', fire, { once: true }); im.addEventListener('error', fire, { once: true }); setTimeout(fire, 2000);
+        return;
+      }
       sl[cur].classList.remove('on'); sl[cur].setAttribute('aria-hidden', 'true'); dots[cur].classList.remove('on');
       cur = i;
       sl[cur].classList.add('on'); sl[cur].removeAttribute('aria-hidden');
@@ -820,6 +883,31 @@
   function showLB() { $('#lbImg').src = lbList[lbI]; $('#lbP').style.visibility = $('#lbN').style.visibility = lbList.length > 1 ? 'visible' : 'hidden'; }
   const closeLB = () => $('#lb').classList.add('hide');
   const stepLB = d => { lbI = (lbI + d + lbList.length) % lbList.length; showLB(); };
+  /* ---- incorporados: o player só carrega quando a pessoa clica (página rápida e sem anúncio ao abrir) ---- */
+  function embLoad(box) {
+    const k = box.dataset.load, fig = box.closest('.emb'); if (!k || !fig) return;
+    const ifr = (src, extra) => { const f = document.createElement('iframe'); f.src = src; f.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media'; f.allowFullscreen = true; f.title = 'Player incorporado'; f.referrerPolicy = 'strict-origin-when-cross-origin'; if (extra) f.className = extra; return f; };
+    const host = location.hostname;
+    if (k === 'yt') {
+      const t = +box.dataset.t || 0;
+      box.replaceWith(Object.assign(document.createElement('div'), { className: 'emb-16x9' })); const w = $('.emb-16x9', fig);
+      w.appendChild(ifr('https://www.youtube-nocookie.com/embed/' + box.dataset.id + '?autoplay=1&rel=0&modestbranding=1' + (t ? '&start=' + t : '')));
+    } else if (k === 'tw') {
+      if (!/^[\w.-]+\.[a-z]{2,}$/i.test(host) && host !== 'localhost') { window.open(box.closest('.emb').querySelector('figcaption a').href, '_blank', 'noopener'); return; }
+      const id = encodeURIComponent(box.dataset.id), par = 'parent=' + encodeURIComponent(host);
+      const src = box.dataset.k === 'video' ? 'https://player.twitch.tv/?video=v' + id + '&' + par + '&autoplay=true' : box.dataset.k === 'clip' ? 'https://clips.twitch.tv/embed?clip=' + id + '&' + par + '&autoplay=true' : 'https://player.twitch.tv/?channel=' + id + '&' + par + '&autoplay=true&muted=false';
+      box.replaceWith(Object.assign(document.createElement('div'), { className: 'emb-16x9' })); $('.emb-16x9', fig).appendChild(ifr(src));
+    } else if (k === 'x') {
+      const bq = document.createElement('blockquote'); bq.className = 'twitter-tweet'; bq.dataset.theme = 'dark'; bq.dataset.dnt = 'true'; bq.dataset.lang = 'pt';
+      const a = document.createElement('a'); a.href = box.dataset.url; bq.appendChild(a); box.replaceWith(bq);
+      const run = () => { try { window.twttr.widgets.load(fig); } catch (e) {} };
+      if (window.twttr && window.twttr.widgets) run();
+      else { const sc = document.createElement('script'); sc.src = 'https://platform.twitter.com/widgets.js'; sc.async = true; sc.onload = run; document.head.appendChild(sc); }
+    }
+  }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.emb-box[data-load]'); if (b) { e.preventDefault(); embLoad(b); } });
+  document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.emb-box[data-load]')) { e.preventDefault(); embLoad(e.target); } });
+
   function copyText(t) {
     const fallback = () => new Promise(res => { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) {} a.remove(); res(); });
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).catch(fallback);
@@ -1024,8 +1112,8 @@
   document.addEventListener('click', e => {
     const rb = e.target.closest('[data-rail]');
     if (rb) { const rl = rb.parentElement.querySelector('.rail'); rl.scrollBy({ left: +rb.dataset.rail * rl.clientWidth * .85, behavior: 'smooth' }); }
-    const pi = e.target.closest && e.target.closest('.prose img');
-    if (pi) { const all = $$('.prose img'); openLB(all.map(x => x.src), Math.max(0, all.indexOf(pi))); return; }
+    const pi = e.target.closest && e.target.closest('.prose img:not(.emb img)');
+    if (pi) { const all = $$('.prose img:not(.emb img)'); openLB(all.map(x => x.src), Math.max(0, all.indexOf(pi))); return; }
     const z = e.target.closest('[data-zoom]');
     if (z) { const u = safeUrl((J().find(x => String(x.id) === decodeURIComponent((location.hash.split('/')[2] || '').split('?')[0])) || {}).capa); if (u) openLB([u], 0); }
   });
