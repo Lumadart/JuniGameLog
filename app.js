@@ -296,7 +296,7 @@
   };
   function genreStats() {
     const m = new Map();
-    J().filter(j => !isQuero(j)).forEach(j => j.generos.forEach(g => m.set(g, (m.get(g) || 0) + 1)));
+    J().filter(hasReview).forEach(j => j.generos.forEach(g => m.set(g, (m.get(g) || 0) + 1)));
     return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'));
   }
   const SORT = {
@@ -435,7 +435,7 @@
     return sbox('Navegação por gênero', '<div class="sgens">' + show.map(([g, n]) => `<a href="#/genero/${enc(g)}" class="${g === cur ? 'on' : ''}">${gIcon(g)}<span><b>${esc(g)}</b><small>${n} ${n === 1 ? 'resenha' : 'resenhas'}</small></span></a>`).join('') + '</div>' + sel);
   }
   function sideHot() {
-    const l = J().filter(hasScore).sort(SORT.nota).slice(0, 4); if (!l.length) return '';
+    const l = J().filter(j => hasReview(j) && hasScore(j)).sort(SORT.nota).slice(0, 4); if (!l.length) return '';
     return sbox('Em alta', '<div class="shl">' + l.map(j => `<a href="${lnk(j)}">${pic(j.capa || j.screenshots[0], j.titulo, 'simg')}<b>${esc(j.titulo)}</b><span>${nota(j.notas.final)}<small>/10</small></span></a>`).join('') + '</div>');
   }
   function gtile(g, n) {
@@ -522,9 +522,9 @@
       <button class="burger" id="burger" aria-label="Menu">${ic('menu')}</button>
       <nav class="nav" id="nav">${NAV().map(([k, h, l]) => `<a href="${h}" data-nav="${k}">${l}</a>`).join('')}</nav>
       <div class="top-r">
-        <form class="search" id="sform" role="search">${ic('search')}<input id="sq" type="search" placeholder="Buscar jogos..." aria-label="Buscar jogos"></form>
+        <form class="search" id="sform" role="search">${ic('search')}<input id="sq" type="search" placeholder="Buscar resenhas e posts..." aria-label="Buscar resenhas e posts"></form>
       </div></div>`;
-    $('#sform').addEventListener('submit', e => { e.preventDefault(); const v = $('#sq').value.trim(); document.body.classList.remove('menu'); location.hash = '#/resenhas' + (v ? '?q=' + enc(v) : ''); });
+    $('#sform').addEventListener('submit', e => { e.preventDefault(); const v = $('#sq').value.trim(); document.body.classList.remove('menu'); location.hash = v ? '#/busca?q=' + enc(v) : '#/resenhas'; });
     $('#burger').addEventListener('click', () => document.body.classList.toggle('menu'));
     renderFooter();
     const cur = (location.hash.replace(/^#\/?/, '').split(/[/?]/)[0]) || 'inicio';
@@ -656,7 +656,7 @@
           ${o.listSel ? `<select id="fl" class="lsel" aria-label="Lista">${o.listSel}</select>` : ''}
           <select id="fo" aria-label="Ordenar">${opt2(SORT_LABELS, f.sort)}</select>`}
         </div>
-        <div id="results"></div><div class="pager" id="pager"></div></div>
+        <div id="results"></div><div class="pager" id="pager"></div>${o.postsTag ? postsByTag(o.postsTag) : ''}</div>
       ${simple ? '' : `<aside class="pside">
         ${o.sideTop || ''}
         ${sideGens(fixedGen)}
@@ -699,11 +699,28 @@
     $('#pager').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (b && !b.disabled) { f.page = +b.dataset.page; update(true); } });
     update();
   }
+  function postsByTag(t) {
+    const nt = norm(t), l = POSTS().filter(p => p.tags.some(x => norm(x) === nt));
+    return l.length ? sec('Do blog', 'tag', '', '<div class="pgrid">' + l.map(p => pcard(p)).join('') + '</div>') : '';
+  }
+  /* Busca geral: só resenhas e posts do blog (jogos sem resenha ficam de fora) */
+  function busca(q) {
+    const v = (q.get('q') || '').trim(), nq = norm(v);
+    setMeta('Busca: ' + v, 'Resultados da busca.');
+    const js = nq ? J().filter(hasReview).filter(j => norm([j.titulo, j.desenvolvedora, j.generos.join(' ')].join(' ')).includes(nq)).sort(byDate) : [];
+    const ps = nq ? POSTS().filter(p => norm([p.titulo, p.resumo, p.tags.join(' '), p.texto].join(' ')).includes(nq)) : [];
+    const n = js.length + ps.length;
+    app.innerHTML = `<div class="wrap page"><nav class="crumbs"><a href="#/">Início</a>${ic('chr')}<span>Busca</span></nav>
+      <div class="ph-h"><div><h1>Busca</h1><p class="pdesc">${v ? 'Resultados para “' + esc(v) + '”' : 'Digite algo na caixa de busca.'}</p></div><div class="count"><b>${n}</b> ${n === 1 ? 'resultado' : 'resultados'}</div></div>
+      ${js.length ? sec('Resenhas', 'gamepad', '', '<div>' + js.map(j => row(j)).join('') + '</div>') : ''}
+      ${ps.length ? sec('Do blog', 'tag', '', '<div class="pgrid">' + ps.map(p => pcard(p)).join('') + '</div>') : ''}
+      ${n ? '' : empty('Nada encontrado', 'Só resenhas e posts do blog aparecem na busca. Tente outra palavra.')}</div>`;
+  }
   function listPage(q, fixedGen) {
     if (fixedGen) {
       const title = 'Gênero: ' + fixedGen;
       setMeta(title, 'Jogos do gênero ' + fixedGen + '.');
-      return browse({ q, fixedGen, title, desc: 'Todos os jogos de ' + fixedGen + ' que passaram por aqui.', basePath: '#/genero/' + enc(fixedGen), items: J().filter(j => !isQuero(j)), status: true,
+      return browse({ q, fixedGen, title, desc: 'Resenhas e posts do blog sobre ' + fixedGen + '.', basePath: '#/genero/' + enc(fixedGen), items: J().filter(hasReview), noun: ['resenha', 'resenhas'], postsTag: fixedGen,
         crumbs: `<a href="#/">Início</a>${ic('chr')}<a href="#/generos">Gêneros</a>${ic('chr')}<span>${esc(title)}</span>` });
     }
     setMeta('Resenhas', 'Todas as resenhas de jogos.');
@@ -826,7 +843,7 @@
     const stats = [['Status', stxt(j.status)], ['Classificação', clsf], ['Tempo de jogo', j.tempoJogo != null ? fnum(j.tempoJogo) + ' horas' : ''], ['Dificuldade', esc(j.dificuldade)], ['Replay', esc(j.replay)],
       ['Recomendo', j.recomendo ? `<span class="${RC[j.recomendo] || ''}">${esc(j.recomendo)}</span>` : '']];
     const shots = j.screenshots;
-    const related = J().filter(x => x.id !== j.id && !isQuero(x) && x.generos.some(g => j.generos.includes(g))).sort(SORT.nota).slice(0, 5);
+    const related = J().filter(x => x.id !== j.id && hasReview(x) && x.generos.some(g => j.generos.includes(g))).sort(SORT.nota).slice(0, 5);
     const au = CFG.AUTHOR || {};
     const avatar = safeUrl(au.foto) ? `<img src="${esc(safeUrl(au.foto))}" alt="" referrerpolicy="no-referrer">` : esc((au.nome || CFG.SITE_NAME)[0].toUpperCase());
     const pageUrl = location.href.split('#')[0] + '#/jogo/' + enc(j.id);
@@ -1060,6 +1077,7 @@
     switch (a) {
       case undefined: home(); break;
       case 'resenhas': listPage(q); break;
+      case 'busca': busca(q); break;
       case 'generos': generos(); break;
       case 'genero': b ? listPage(q, b) : generos(); break;
       case 'listas': listas(b, q); break;
